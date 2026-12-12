@@ -718,6 +718,29 @@ html[data-theme='dark'][data-accent='amber'] { --accent: #f7c948; --accent-ink: 
   .card-list { overflow: visible; }
 }
 
+/* ---------- anime sticky-note wall ---------- */
+.sticky-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-top: 8px; }
+.sticky-note {
+  position: relative; min-height: 172px; padding: 36px 18px 20px;
+  border-radius: 5px 20px 6px 22px; box-shadow: 0 16px 26px rgba(12,36,50,.22);
+  transform-style: preserve-3d;
+}
+.sticky-note::before {
+  content: ''; position: absolute; top: -13px; left: 50%; width: 96px; height: 26px;
+  transform: translateX(-50%) rotate(-3deg);
+  background: color-mix(in srgb, var(--tint-3) 42%, transparent);
+  border-left: 1.5px dashed rgba(12,36,50,.22); border-right: 1.5px dashed rgba(12,36,50,.22);
+  border-radius: 3px;
+}
+.sticky-note p { margin: 0; font-family: 'Caveat', cursive; font-size: 26px; font-weight: 700; line-height: 1.25; white-space: pre-line; }
+.sticky-mint { background: linear-gradient(160deg, #c9ffe9, #9df0cd); color: #0c2432; }
+.sticky-pink { background: linear-gradient(160deg, #ffd3de, #ffb3c6); color: #3a0e1e; }
+.sticky-butter { background: linear-gradient(160deg, #fff3bf, #ffe08a); color: #3a2d05; }
+.sticky-sky { background: linear-gradient(160deg, #c8f2fb, #9fe0ef); color: #062a33; }
+.sticky-cat { position: absolute; right: 6px; bottom: -16px; width: 66px; transform: rotate(10deg); pointer-events: none; }
+@media (max-width: 900px) { .sticky-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 540px) { .sticky-grid { grid-template-columns: 1fr; } }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001s !important; transition-duration: .001s !important; }
 }

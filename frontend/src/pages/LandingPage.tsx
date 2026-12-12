@@ -90,6 +90,13 @@ const CAROUSEL_FACES = [
   { title: 'Inbox zero', meta: 'Almost there', bg: 'linear-gradient(150deg, #b8e6ff, #12a5bc)', ink: '#062a33' },
 ];
 
+const STICKIES = [
+  { text: 'standup called.\nit can wait 2 mins', cls: 'sticky-mint', rot: -3, cat: false },
+  { text: 'estimate AFTER coffee pls (˶ᵔᵕᵔ˶)', cls: 'sticky-pink', rot: 2, cat: true },
+  { text: 'done > perfect.\nship the vibe.', cls: 'sticky-butter', rot: -1.5, cat: false },
+  { text: 'that bug?\nnever met her.', cls: 'sticky-sky', rot: 3, cat: false },
+];
+
 /** Pure-CSS 3D ring carousel: six board cards orbiting in preserve-3d space. Pauses on hover. */
 function Carousel3D() {
   return (
@@ -267,6 +274,31 @@ export default function LandingPage({
               ))}
             </motion.div>
             <p className="filter-note">Scroll down to travel →</p>
+          </div>
+        </section>
+
+        <section className="landing-section" aria-label="Sticky notes from the sprint wall">
+          <motion.div initial={{ opacity: 0, y: 26 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-80px' }} transition={{ type: 'spring', stiffness: 100, damping: 18 }}>
+            <span className="section-eyebrow">Sticky wall</span>
+            <h2>Notes from the <span className="hl">sprint wall.</span></h2>
+            <p className="section-sub">Half ideas, half reminders. Tape included, permission slips not required.</p>
+          </motion.div>
+          <div className="sticky-grid">
+            {STICKIES.map((s, i) => (
+              <motion.article
+                key={s.text}
+                className={`sticky-note ${s.cls}`}
+                style={{ rotate: s.rot, transformPerspective: 800 }}
+                initial={{ opacity: 0, y: 28, rotateX: 18 }}
+                whileInView={{ opacity: 1, y: 0, rotateX: 0 }}
+                viewport={{ once: true, margin: '-40px' }}
+                transition={{ delay: i * 0.09, type: 'spring', stiffness: 150, damping: 18 }}
+                whileHover={{ rotate: 0, y: -6, scale: 1.03 }}
+              >
+                <p>{s.text}</p>
+                {s.cat && <div className="sticky-cat" aria-hidden="true"><CatSticker /></div>}
+              </motion.article>
+            ))}
           </div>
         </section>
 
