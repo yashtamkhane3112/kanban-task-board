@@ -144,6 +144,89 @@ try {
     assert.ok(Array.isArray(r.json.data.byColumn));
   });
 
+  // --- new utilities: labels, comments, duplicate board, sort, clear-done, search, share ---
+  r = await req('GET', `/boards/${sampleBoardId}`, { token });
+  const sampleDetail = r.json.data;
+  const sampleTodo = sampleDetail.columns.find((c) => c.title === 'To Do');
+  const sampleCard = sampleTodo.cards[0];
+  const sampleDone = sampleDetail.columns.find((c) => c.title.toLowerCase() === 'done');
+
+  r = await req('PATCH', `/boards/${sampleBoardId}/cards/${sampleCard.id}`, { token, body: { labels: ['qa', 'ui', 'qa'] } });
+  check('card labels saved and de-duplicated', () => {
+    assert.equal(r.status, 200);
+    const card = r.json.data.columns.flatMap((c) => c.cards).find((c) => c.id === sampleCard.id);
+    assert.deepEqual(card.labels, ['qa', 'ui']);
+  });
+
+  r = await req('POST', `/boards/${sampleBoardId}/cards/${sampleCard.id}/comments`, { token, body: { body: 'Smoke comment works' } });
+  const commentId = r.json.data.id;
+  check('comment created (201)', () => {
+    assert.equal(r.status, 201);
+    assert.equal(r.json.data.body, 'Smoke comment works');
+  });
+  r = await req('GET', `/boards/${sampleBoardId}/cards/${sampleCard.id}/comments`, { token });
+  check('comments listed', () => {
+    assert.equal(r.status, 200);
+    assert.equal(r.json.data.length, 1);
+  });
+
+  r = await req('POST', `/boards/${sampleBoardId}/cards`, { token, body: { columnId: sampleTodo.id, title: 'Sort me urgent', priority: 'urgent', dueDate: null } });
+  const sortCardId = r.json.data.columns.flatMap((c) => c.cards).find((c) => c.title === 'Sort me urgent').id;
+  r = await req('POST', `/boards/${sampleBoardId}/columns/${sampleTodo.id}/sort`, { token, body: { by: 'priority' } });
+  check('sort column by priority puts urgent first', () => {
+    assert.equal(r.status, 200);
+    const col = r.json.data.columns.find((c) => c.id === sampleTodo.id);
+    assert.equal(col.cards[0].id, sortCardId);
+  });
+
+  r = await req('POST', `/boards/${sampleBoardId}/duplicate`, { token });
+  const duplicateBoardId = r.json.data.id;
+  check('duplicate board deep-copies columns and cards', () => {
+    assert.equal(r.status, 201);
+    assert.ok(r.json.data.name.endsWith('(copy)'));
+    assert.equal(r.json.data.columns.length, 3);
+    assert.ok(r.json.data.columns.reduce((n, c) => n + c.cards.length, 0) >= 6);
+  });
+  r = await req('DELETE', `/boards/${duplicateBoardId}`, { token });
+  check('duplicate board cleaned up', () => assert.equal(r.status, 200));
+
+  r = await req('POST', `/boards/${sampleBoardId}/cards/clear-done`, { token });
+  check('clear-done removes done cards', () => {
+    assert.equal(r.status, 200);
+    const done = r.json.data.columns.find((c) => c.title.toLowerCase() === 'done');
+    assert.equal(done.cards.length, 0);
+    assert.ok(sampleDone);
+  });
+
+  r = await req('GET', '/search?q=dragging', { token });
+  check('global search finds cards', () => {
+    assert.equal(r.status, 200);
+    assert.ok(r.json.data.cards.some((c) => c.title.toLowerCase().includes('dragging')));
+  });
+
+  r = await req('POST', `/boards/${sampleBoardId}/share`, { token, body: { enabled: true } });
+  const shareToken = r.json.data.shareToken;
+  check('share link enabled', () => assert.ok(shareToken));
+  r = await req('GET', `/public/boards/${shareToken}`);
+  check('public share board is readable without token', () => {
+    assert.equal(r.status, 200);
+    assert.equal(r.json.data.name, 'Getting Started');
+    assert.equal(r.json.data.ownerId, undefined);
+  });
+  r = await req('POST', `/boards/${sampleBoardId}/share`, { token, body: { enabled: false } });
+  r = await req('GET', `/public/boards/${shareToken}`);
+  check('disabled share link returns 404', () => assert.equal(r.status, 404));
+
+  const emailPw = `pw-${Date.now()}@flowboard.local`;
+  r = await req('POST', '/auth/register', { body: { name: 'Password User', email: emailPw, password: 'first-pass-1' } });
+  const pwToken = r.json.data.accessToken;
+  r = await req('PATCH', '/auth/me/password', { token: pwToken, body: { currentPassword: 'wrong-wrong', newPassword: 'second-pass-2' } });
+  check('change password rejects wrong current (401)', () => assert.equal(r.status, 401));
+  r = await req('PATCH', '/auth/me/password', { token: pwToken, body: { currentPassword: 'first-pass-1', newPassword: 'second-pass-2' } });
+  check('change password works', () => assert.equal(r.status, 200));
+  r = await req('POST', '/auth/login', { body: { email: emailPw, password: 'second-pass-2' } });
+  check('login with new password works', () => assert.equal(r.status, 200));
+
   const email2 = `other-${Date.now()}@flowboard.local`;
   r = await req('POST', '/auth/register', { body: { name: 'Other User', email: email2, password: 'smoke1234' } });
   const token2 = r.json.data.accessToken;
@@ -154,6 +237,19 @@ try {
     assert.equal(r.status, 200);
     assert.equal(r.json.data.totalBoards, 1);
   });
+
+  r = await req('DELETE', `/boards/${sampleBoardId}/cards/${sampleCard.id}/comments/${commentId}`, { token: token2 });
+  check('non-owner comment delete hidden as 404 (privacy first)', () => assert.equal(r.status, 404));
+  r = await req('DELETE', `/boards/${sampleBoardId}/cards/${sampleCard.id}/comments/${commentId}`, { token });
+  check('author can delete own comment', () => assert.equal(r.status, 200));
+
+  const emailDel = `delete-${Date.now()}@flowboard.local`;
+  r = await req('POST', '/auth/register', { body: { name: 'Delete Me', email: emailDel, password: 'delete1234' } });
+  const delToken = r.json.data.accessToken;
+  r = await req('DELETE', '/auth/me', { token: delToken });
+  check('delete account works', () => assert.equal(r.status, 200));
+  r = await req('GET', '/boards', { token: delToken });
+  check('deleted account token no longer works (401)', () => assert.equal(r.status, 401));
 
   r = await req('POST', '/auth/me/reset-demo', { token });
   check('reset-demo restores single sample board', () => {

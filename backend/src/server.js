@@ -24,7 +24,8 @@ const PRIORITIES = ['low', 'medium', 'high', 'urgent'];
 const users = []; // { id, name, email, passwordHash, createdAt }
 const boards = []; // { id, ownerId, name, description, createdAt, updatedAt }
 const columns = []; // { id, boardId, title, position }
-const cards = []; // { id, boardId, columnId, title, description, priority, dueDate, position, createdAt, updatedAt }
+const cards = []; // { id, boardId, columnId, title, description, priority, dueDate, labels, position, createdAt, updatedAt }
+const comments = []; // { id, boardId, cardId, authorId, authorName, body, createdAt }
 
 // ---------- helpers ----------
 class HttpError extends Error {
@@ -69,6 +70,19 @@ function cleanDueDate(value) {
   if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) fail(400, 'VALIDATION_FAILED', 'dueDate is not a real date');
   return value;
 }
+function cleanLabels(value) {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) fail(400, 'VALIDATION_FAILED', 'labels must be an array');
+  if (value.length > 8) fail(400, 'VALIDATION_FAILED', 'labels must have at most 8 items');
+  const seen = new Set();
+  const out = [];
+  for (const raw of value) {
+    const label = cleanString(raw, 'label', { min: 1, max: 24, required: true });
+    const key = label.toLowerCase();
+    if (!seen.has(key)) { seen.add(key); out.push(label); }
+  }
+  return out;
+}
 function datePlus(days) {
   const d = new Date();
   d.setDate(d.getDate() + days);
@@ -82,19 +96,35 @@ function renormalizeCards(columnId) {
   cards.filter((c) => c.columnId === columnId).sort(byPosition).forEach((c, i) => { c.position = (i + 1) * 1024; });
 }
 function boardDetail(board) {
+  const { shareToken, ...rest } = board;
   return {
-    ...board,
+    ...rest,
+    hasShareLink: Boolean(shareToken),
     columns: columns.filter((c) => c.boardId === board.id).sort(byPosition).map((col) => ({
       ...col,
       cards: cards.filter((c) => c.columnId === col.id).sort(byPosition),
     })),
+    comments: comments.filter((c) => c.boardId === board.id).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))),
   };
+}
+function removeBoardData(boardId) {
+  const bi = boards.findIndex((b) => b.id === boardId);
+  if (bi >= 0) boards.splice(bi, 1);
+  for (let i = columns.length - 1; i >= 0; i--) if (columns[i].boardId === boardId) columns.splice(i, 1);
+  for (let i = cards.length - 1; i >= 0; i--) if (cards[i].boardId === boardId) cards.splice(i, 1);
+  for (let i = comments.length - 1; i >= 0; i--) if (comments[i].boardId === boardId) comments.splice(i, 1);
+}
+function removeCardData(card) {
+  cards.splice(cards.indexOf(card), 1);
+  for (let i = comments.length - 1; i >= 0; i--) if (comments[i].cardId === card.id) comments.splice(i, 1);
 }
 function boardSummary(board) {
   const cols = columns.filter((c) => c.boardId === board.id);
   const colCards = cards.filter((c) => c.boardId === board.id);
+  const { shareToken, ...rest } = board;
   return {
-    ...board,
+    ...rest,
+    hasShareLink: Boolean(shareToken),
     columnCount: cols.length,
     cardCount: colCards.length,
     doneCount: colCards.filter((card) => cols.find((c) => c.id === card.columnId)?.title.toLowerCase() === 'done').length,
@@ -105,8 +135,8 @@ function makeColumn(boardId, title, position) {
   columns.push(col);
   return col;
 }
-function makeCard(boardId, columnId, { title, description = '', priority = 'medium', dueDate = null }, position) {
-  const card = { id: uid(), boardId, columnId, title, description, priority, dueDate, position, createdAt: now(), updatedAt: now() };
+function makeCard(boardId, columnId, { title, description = '', priority = 'medium', dueDate = null, labels = [] }, position) {
+  const card = { id: uid(), boardId, columnId, title, description, priority, dueDate, labels: [...labels], position, createdAt: now(), updatedAt: now() };
   cards.push(card);
   return card;
 }
@@ -158,7 +188,7 @@ const TEMPLATE_KEYS = Object.keys(TEMPLATES);
 function createBoard(ownerId, { name, description = '', sample = false, template = 'blank' }) {
   const key = sample ? 'getting-started' : (TEMPLATES[template] ? template : 'blank');
   const tpl = TEMPLATES[key];
-  const board = { id: uid(), ownerId, name, description, createdAt: now(), updatedAt: now() };
+  const board = { id: uid(), ownerId, name, description, shareToken: null, createdAt: now(), updatedAt: now() };
   boards.push(board);
   const cols = tpl.columns.map((title, i) => makeColumn(board.id, title, (i + 1) * 1024));
   const perColumnCount = new Map();
@@ -242,11 +272,28 @@ app.patch('/api/auth/me', authenticate, asyncHandler(async (req, res) => {
   ok(res, publicUser(req.user));
 }));
 
+app.patch('/api/auth/me/password', authenticate, asyncHandler(async (req, res) => {
+  const currentPassword = req.body?.currentPassword;
+  const newPassword = req.body?.newPassword;
+  if (typeof newPassword !== 'string' || newPassword.length < 8) fail(400, 'VALIDATION_FAILED', 'newPassword must be at least 8 characters');
+  const valid = typeof currentPassword === 'string' ? await bcrypt.compare(currentPassword, req.user.passwordHash) : false;
+  if (!valid) fail(401, 'INVALID_CREDENTIALS', 'Current password is wrong');
+  req.user.passwordHash = bcrypt.hashSync(newPassword, SALT_ROUNDS);
+  ok(res, { updated: true });
+}));
+
+app.delete('/api/auth/me', authenticate, (req, res) => {
+  for (const board of boards.filter((b) => b.ownerId === req.user.id)) removeBoardData(board.id);
+  users.splice(users.indexOf(req.user), 1);
+  ok(res, { deleted: true });
+});
+
 app.post('/api/auth/me/reset-demo', authenticate, (req, res) => {
   const myBoardIds = new Set(boards.filter((b) => b.ownerId === req.user.id).map((b) => b.id));
   for (let i = boards.length - 1; i >= 0; i--) if (boards[i].ownerId === req.user.id) boards.splice(i, 1);
   for (let i = columns.length - 1; i >= 0; i--) if (myBoardIds.has(columns[i].boardId)) columns.splice(i, 1);
   for (let i = cards.length - 1; i >= 0; i--) if (myBoardIds.has(cards[i].boardId)) cards.splice(i, 1);
+  for (let i = comments.length - 1; i >= 0; i--) if (myBoardIds.has(comments[i].boardId)) comments.splice(i, 1);
   const board = createBoard(req.user.id, { name: 'Getting Started', description: 'A sample board so you can see how everything works.', sample: true });
   ok(res, boardDetail(board));
 });
@@ -316,10 +363,72 @@ app.patch('/api/boards/:boardId', authenticate, asyncHandler(async (req, res) =>
 
 app.delete('/api/boards/:boardId', authenticate, (req, res) => {
   const board = findOwnBoard(req, req.params.boardId);
-  boards.splice(boards.indexOf(board), 1);
-  for (let i = columns.length - 1; i >= 0; i--) if (columns[i].boardId === board.id) columns.splice(i, 1);
-  for (let i = cards.length - 1; i >= 0; i--) if (cards[i].boardId === board.id) cards.splice(i, 1);
+  removeBoardData(board.id);
   ok(res, { deleted: true });
+});
+
+app.post('/api/boards/:boardId/duplicate', authenticate, (req, res) => {
+  const source = findOwnBoard(req, req.params.boardId);
+  const copy = { id: uid(), ownerId: req.user.id, name: `${source.name} (copy)`.slice(0, 80), description: source.description, shareToken: null, createdAt: now(), updatedAt: now() };
+  boards.push(copy);
+  const colMap = new Map();
+  for (const col of columns.filter((c) => c.boardId === source.id).sort(byPosition)) {
+    const newCol = makeColumn(copy.id, col.title, col.position);
+    colMap.set(col.id, newCol.id);
+  }
+  const cardMap = new Map();
+  for (const card of cards.filter((c) => c.boardId === source.id).sort(byPosition)) {
+    const newCard = makeCard(copy.id, colMap.get(card.columnId), {
+      title: card.title, description: card.description, priority: card.priority, dueDate: card.dueDate, labels: card.labels || [],
+    }, card.position);
+    cardMap.set(card.id, newCard.id);
+  }
+  for (const comment of comments.filter((c) => c.boardId === source.id)) {
+    comments.push({ id: uid(), boardId: copy.id, cardId: cardMap.get(comment.cardId), authorId: comment.authorId, authorName: comment.authorName, body: comment.body, createdAt: comment.createdAt });
+  }
+  ok(res, boardDetail(copy), 201);
+});
+
+app.post('/api/boards/:boardId/share', authenticate, asyncHandler(async (req, res) => {
+  const board = findOwnBoard(req, req.params.boardId);
+  const enabled = req.body?.enabled !== false;
+  board.shareToken = enabled ? (board.shareToken || crypto.randomBytes(18).toString('hex')) : null;
+  touchBoard(board);
+  ok(res, { shareToken: board.shareToken, hasShareLink: Boolean(board.shareToken) });
+}));
+
+app.get('/api/public/boards/:token', (req, res) => {
+  const board = boards.find((b) => b.shareToken && b.shareToken === req.params.token);
+  if (!board) return res.status(404).json({ success: false, error: { code: 'BOARD_NOT_FOUND', message: 'Shared board not found' } });
+  const detail = boardDetail(board);
+  const { ownerId, ...publicDetail } = detail;
+  return ok(res, publicDetail);
+});
+
+app.post('/api/boards/:boardId/cards/clear-done', authenticate, (req, res) => {
+  const board = findOwnBoard(req, req.params.boardId);
+  const doneColIds = new Set(columns.filter((c) => c.boardId === board.id && c.title.trim().toLowerCase() === 'done').map((c) => c.id));
+  for (const card of [...cards.filter((c) => doneColIds.has(c.columnId))]) removeCardData(card);
+  doneColIds.forEach((id) => renormalizeCards(id));
+  touchBoard(board);
+  ok(res, boardDetail(board));
+});
+
+app.get('/api/search', authenticate, (req, res) => {
+  const q = String(req.query.q || '').trim().toLowerCase().slice(0, 100);
+  if (!q) return ok(res, { cards: [], boards: [] });
+  const myBoardIds = new Set(boards.filter((b) => b.ownerId === req.user.id).map((b) => b.id));
+  const foundCards = cards
+    .filter((c) => myBoardIds.has(c.boardId) && (c.title.toLowerCase().includes(q) || c.description.toLowerCase().includes(q) || (c.labels || []).some((l) => l.toLowerCase().includes(q))))
+    .sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))
+    .slice(0, 20)
+    .map((card) => ({
+      ...card,
+      boardName: boards.find((b) => b.id === card.boardId)?.name || '',
+      columnTitle: columns.find((c) => c.id === card.columnId)?.title || '',
+    }));
+  const foundBoards = boards.filter((b) => b.ownerId === req.user.id && b.name.toLowerCase().includes(q)).map(boardSummary).slice(0, 10);
+  return ok(res, { cards: foundCards, boards: foundBoards });
 });
 
 // ---------- columns ----------
@@ -367,6 +476,25 @@ app.post('/api/boards/:boardId/columns/:columnId/move', authenticate, asyncHandl
   ok(res, boardDetail(board));
 }));
 
+app.post('/api/boards/:boardId/columns/:columnId/sort', authenticate, asyncHandler(async (req, res) => {
+  const board = findOwnBoard(req, req.params.boardId);
+  const col = findColumn(board.id, req.params.columnId);
+  const by = req.body?.by;
+  if (by !== 'dueDate' && by !== 'priority') fail(400, 'VALIDATION_FAILED', "by must be 'dueDate' or 'priority'");
+  const rank = { urgent: 0, high: 1, medium: 2, low: 3 };
+  const list = cards.filter((c) => c.columnId === col.id).sort(byPosition);
+  const dueKey = (c) => (c.dueDate ? 0 : 1);
+  list.sort((a, b) => {
+    if (by === 'dueDate') {
+      return dueKey(a) - dueKey(b) || String(a.dueDate || '').localeCompare(String(b.dueDate || '')) || (rank[a.priority] ?? 9) - (rank[b.priority] ?? 9) || a.position - b.position;
+    }
+    return (rank[a.priority] ?? 9) - (rank[b.priority] ?? 9) || dueKey(a) - dueKey(b) || String(a.dueDate || '').localeCompare(String(b.dueDate || '')) || a.position - b.position;
+  });
+  list.forEach((c, i) => { c.position = (i + 1) * 1024; });
+  touchBoard(board);
+  ok(res, boardDetail(board));
+}));
+
 // ---------- cards ----------
 app.post('/api/boards/:boardId/cards', authenticate, asyncHandler(async (req, res) => {
   const board = findOwnBoard(req, req.params.boardId);
@@ -375,8 +503,9 @@ app.post('/api/boards/:boardId/cards', authenticate, asyncHandler(async (req, re
   const description = cleanString(req.body?.description, 'description', { max: 2000 });
   const priority = cleanPriority(req.body?.priority);
   const dueDate = cleanDueDate(req.body?.dueDate);
+  const labels = cleanLabels(req.body?.labels);
   const maxPos = cards.filter((c) => c.columnId === col.id).reduce((m, c) => Math.max(m, c.position), 0);
-  makeCard(board.id, col.id, { title, description, priority, dueDate }, maxPos + 1024);
+  makeCard(board.id, col.id, { title, description, priority, dueDate, labels }, maxPos + 1024);
   touchBoard(board);
   ok(res, boardDetail(board), 201);
 }));
@@ -389,6 +518,7 @@ app.patch('/api/boards/:boardId/cards/:cardId', authenticate, asyncHandler(async
   if (body.description !== undefined) card.description = cleanString(body.description, 'description', { max: 2000 });
   if (body.priority !== undefined) card.priority = cleanPriority(body.priority);
   if (body.dueDate !== undefined) card.dueDate = cleanDueDate(body.dueDate);
+  if (body.labels !== undefined) card.labels = cleanLabels(body.labels);
   if (body.columnId !== undefined && body.columnId !== card.columnId) {
     const target = findColumn(board.id, body.columnId);
     const oldColumnId = card.columnId;
@@ -406,7 +536,7 @@ app.delete('/api/boards/:boardId/cards/:cardId', authenticate, (req, res) => {
   const board = findOwnBoard(req, req.params.boardId);
   const card = findCard(board.id, req.params.cardId);
   const columnId = card.columnId;
-  cards.splice(cards.indexOf(card), 1);
+  removeCardData(card);
   renormalizeCards(columnId);
   touchBoard(board);
   ok(res, boardDetail(board));
@@ -420,6 +550,7 @@ app.post('/api/boards/:boardId/cards/:cardId/duplicate', authenticate, asyncHand
     description: source.description,
     priority: source.priority,
     dueDate: source.dueDate,
+    labels: source.labels || [],
   }, source.position);
   const ordered = cards.filter((c) => c.columnId === source.columnId && c.id !== copy.id).sort(byPosition);
   const at = ordered.findIndex((c) => c.id === source.id);
@@ -428,6 +559,31 @@ app.post('/api/boards/:boardId/cards/:cardId/duplicate', authenticate, asyncHand
   touchBoard(board);
   ok(res, boardDetail(board), 201);
 }));
+
+app.get('/api/boards/:boardId/cards/:cardId/comments', authenticate, (req, res) => {
+  const board = findOwnBoard(req, req.params.boardId);
+  const card = findCard(board.id, req.params.cardId);
+  ok(res, comments.filter((c) => c.cardId === card.id).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))));
+});
+
+app.post('/api/boards/:boardId/cards/:cardId/comments', authenticate, asyncHandler(async (req, res) => {
+  const board = findOwnBoard(req, req.params.boardId);
+  const card = findCard(board.id, req.params.cardId);
+  const body = cleanString(req.body?.body, 'body', { min: 1, max: 500, required: true });
+  const comment = { id: uid(), boardId: board.id, cardId: card.id, authorId: req.user.id, authorName: req.user.name, body, createdAt: now() };
+  comments.push(comment);
+  ok(res, comment, 201);
+}));
+
+app.delete('/api/boards/:boardId/cards/:cardId/comments/:commentId', authenticate, (req, res) => {
+  const board = findOwnBoard(req, req.params.boardId);
+  const card = findCard(board.id, req.params.cardId);
+  const comment = comments.find((c) => c.id === req.params.commentId && c.boardId === board.id && c.cardId === card.id);
+  if (!comment) fail(404, 'COMMENT_NOT_FOUND', 'Comment not found');
+  if (comment.authorId !== req.user.id) fail(403, 'FORBIDDEN', 'Only the author can delete this comment');
+  comments.splice(comments.indexOf(comment), 1);
+  ok(res, { deleted: true });
+});
 
 app.post('/api/boards/:boardId/cards/:cardId/move', authenticate, asyncHandler(async (req, res) => {
   const board = findOwnBoard(req, req.params.boardId);
