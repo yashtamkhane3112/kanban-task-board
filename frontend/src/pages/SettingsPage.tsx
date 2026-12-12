@@ -4,9 +4,9 @@ import { api } from '../api';
 import type { Accent, BoardDetail, User } from '../types';
 
 const ACCENTS: Array<{ key: Accent; label: string; swatch: string }> = [
-  { key: 'lime', label: 'Lime', swatch: '#B9E62E' },
-  { key: 'coral', label: 'Coral', swatch: '#FF8A66' },
-  { key: 'sky', label: 'Sky', swatch: '#67C7D4' },
+  { key: 'mint', label: 'Mint', swatch: '#2EFFC0' },
+  { key: 'coral', label: 'Pink', swatch: '#FF5A7A' },
+  { key: 'sky', label: 'Teal', swatch: '#12A5BC' },
   { key: 'amber', label: 'Amber', swatch: '#F2B63D' },
 ];
 
@@ -38,6 +38,11 @@ export default function SettingsPage({
 }) {
   const [name, setName] = useState(user.name);
   const [busy, setBusy] = useState(false);
+  const [currentPw, setCurrentPw] = useState('');
+  const [newPw, setNewPw] = useState('');
+  const [confirmPw, setConfirmPw] = useState('');
+  const [pwBusy, setPwBusy] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   async function saveName(ev: React.FormEvent) {
     ev.preventDefault();
@@ -49,6 +54,31 @@ export default function SettingsPage({
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Could not update profile', 'error');
     } finally { setBusy(false); }
+  }
+
+  async function changePassword(ev: React.FormEvent) {
+    ev.preventDefault();
+    if (newPw !== confirmPw) { notify('New passwords do not match', 'error'); return; }
+    setPwBusy(true);
+    try {
+      await api.changePassword(currentPw, newPw);
+      setCurrentPw(''); setNewPw(''); setConfirmPw('');
+      notify('Password changed — use it next time you log in');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Could not change password', 'error');
+    } finally { setPwBusy(false); }
+  }
+
+  async function deleteAccount() {
+    if (!window.confirm('Delete your account and ALL your boards? This cannot be undone.')) return;
+    setDeleting(true);
+    try {
+      await api.deleteAccount();
+      onLogout();
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Could not delete account', 'error');
+      setDeleting(false);
+    }
   }
 
   async function resetDemo() {
@@ -117,14 +147,44 @@ export default function SettingsPage({
         </motion.section>
 
         <motion.section className="panel" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.16, type: 'spring', stiffness: 130, damping: 19 }}>
+          <h2>Security</h2>
+          <form onSubmit={changePassword}>
+            <div className="field">
+              <label htmlFor="pw-current">Current password</label>
+              <input id="pw-current" type="password" value={currentPw} onChange={(e) => setCurrentPw(e.target.value)} autoComplete="current-password" required />
+            </div>
+            <div className="field">
+              <label htmlFor="pw-new">New password</label>
+              <input id="pw-new" type="password" value={newPw} onChange={(e) => setNewPw(e.target.value)} autoComplete="new-password" placeholder="At least 8 characters" required />
+            </div>
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label htmlFor="pw-confirm">Confirm new password</label>
+              <input id="pw-confirm" type="password" value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} autoComplete="new-password" required />
+            </div>
+            <div className="settings-actions">
+              <button type="submit" className="btn btn-primary btn-small" disabled={pwBusy || !currentPw || !newPw || !confirmPw}>
+                {pwBusy ? 'Changing…' : 'Change password'}
+              </button>
+            </div>
+          </form>
+        </motion.section>
+
+        <motion.section className="panel" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, type: 'spring', stiffness: 130, damping: 19 }}>
           <h2>Demo utilities</h2>
           <p className="filter-note" style={{ marginTop: -4 }}>
             Board data lives in server memory. Reset any time to get the clean sample board back.
           </p>
           <div className="settings-actions">
             <button type="button" className="btn btn-ghost btn-small" onClick={resetDemo} disabled={busy}>Reset my demo data</button>
-            <button type="button" className="btn btn-danger btn-small" onClick={onLogout}>Log out</button>
+            <button type="button" className="btn btn-ghost btn-small" onClick={onLogout}>Log out</button>
           </div>
+          <p className="filter-note" style={{ marginTop: 16 }}>Delete account</p>
+          <p style={{ margin: '0 0 12px', color: 'var(--muted)', fontSize: 13.5, lineHeight: 1.55 }}>
+            Removes your account and every board you own, permanently. <span className="hand-note">no undo button hiding here.</span>
+          </p>
+          <button type="button" className="btn btn-danger btn-small" onClick={deleteAccount} disabled={deleting}>
+            {deleting ? 'Deleting…' : 'Delete my account'}
+          </button>
         </motion.section>
       </div>
     </motion.div>

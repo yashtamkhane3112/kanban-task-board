@@ -3,6 +3,11 @@ import type { Priority, Stats } from '../types';
 
 const ORDER: Priority[] = ['urgent', 'high', 'medium', 'low'];
 
+function fmtDate(iso: string): string {
+  const d = new Date(iso + 'T00:00:00');
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
 export default function InsightsPage({
   stats,
   onOpenBoard,
@@ -101,7 +106,7 @@ export default function InsightsPage({
                   <span className={`badge priority-${u.priority}`}>{u.priority}</span>
                   <span className="due-row-title">{u.title}</span>
                   <span className="due-row-board">{u.boardName} · {u.columnTitle}</span>
-                  <span className="due-row-date">{u.dueDate}</span>
+                  <span className="due-row-date">{fmtDate(u.dueDate)}</span>
                 </button>
               ))}
             </div>

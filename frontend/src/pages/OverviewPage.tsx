@@ -1,6 +1,13 @@
+import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import TiltCard from '../components/TiltCard';
-import type { BoardSummary, Stats, User } from '../types';
+import { api } from '../api';
+import type { BoardSummary, SearchResults, Stats, User } from '../types';
+
+function fmtDate(iso: string): string {
+  const d = new Date(iso + 'T00:00:00');
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
 
 function progressPct(board: BoardSummary): number {
   if (!board.cardCount) return 0;
@@ -22,6 +29,18 @@ export default function OverviewPage({
 }) {
   const firstName = user.name.split(/\s+/)[0] || 'there';
   const upcoming = stats?.upcoming || [];
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<SearchResults | null>(null);
+
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2) { setResults(null); return; }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      api.search(q).then((r) => { if (!cancelled) setResults(r); }).catch(() => { if (!cancelled) setResults({ cards: [], boards: [] }); });
+    }, 250);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [query]);
 
   return (
     <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 120, damping: 20 }}>
@@ -33,6 +52,35 @@ export default function OverviewPage({
         </div>
         <button type="button" className="btn btn-primary" onClick={onNewBoard}>+ New board</button>
       </div>
+
+      <div className="search-box" style={{ maxWidth: 460, marginBottom: 18 }}>
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search all boards and cards… (2+ letters)" aria-label="Search all boards and cards" />
+      </div>
+      {query.trim().length >= 2 && results && (
+        <div className="panel search-results" style={{ marginBottom: 20 }}>
+          {results.boards.length === 0 && results.cards.length === 0 ? (
+            <p className="filter-note" style={{ margin: 0 }}>Nothing matched “{query.trim()}”. Try a shorter word.</p>
+          ) : (
+            <>
+              {results.boards.map((b) => (
+                <button key={b.id} type="button" className="due-row result-row" onClick={() => onOpenBoard(b.id)}>
+                  <span className="badge priority-low">Board</span>
+                  <span className="due-row-title">{b.name}</span>
+                  <span className="due-row-board">{b.cardCount} cards</span>
+                </button>
+              ))}
+              {results.cards.map((c) => (
+                <button key={c.id} type="button" className="due-row result-row" onClick={() => onOpenBoard(c.boardId)}>
+                  <span className={`badge priority-${c.priority}`}>{c.priority}</span>
+                  <span className="due-row-title">{c.title}</span>
+                  <span className="due-row-board">{c.boardName} · {c.columnTitle}</span>
+                  {c.dueDate && <span className="due-row-date">{fmtDate(c.dueDate)}</span>}
+                </button>
+              ))}
+            </>
+          )}
+        </div>
+      )}
 
       <div className="overview-stats">
         {[
@@ -99,7 +147,7 @@ export default function OverviewPage({
               <span className={`badge priority-${u.priority}`}>{u.priority}</span>
               <span className="due-row-title">{u.title}</span>
               <span className="due-row-board">{u.boardName}</span>
-              <span className="due-row-date">{u.dueDate}</span>
+              <span className="due-row-date">{fmtDate(u.dueDate)}</span>
             </button>
           ))
         )}

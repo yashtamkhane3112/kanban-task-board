@@ -1,4 +1,4 @@
-import type { AuthResponse, BoardDetail, BoardSummary, BoardTemplate, Priority, Stats, User } from './types';
+import type { AuthResponse, BoardComment, BoardDetail, BoardSummary, BoardTemplate, Priority, SearchResults, Stats, User } from './types';
 
 const TOKEN_KEY = 'flowboard-token';
 
@@ -68,6 +68,18 @@ export const api = {
   getStats(): Promise<Stats> {
     return request<Stats>('/stats');
   },
+  changePassword(currentPassword: string, newPassword: string): Promise<{ updated: boolean }> {
+    return request<{ updated: boolean }>('/auth/me/password', { method: 'PATCH', body: JSON.stringify({ currentPassword, newPassword }) });
+  },
+  deleteAccount(): Promise<{ deleted: boolean }> {
+    return request<{ deleted: boolean }>('/auth/me', { method: 'DELETE' });
+  },
+  search(q: string): Promise<SearchResults> {
+    return request<SearchResults>(`/search?q=${encodeURIComponent(q)}`);
+  },
+  getPublicBoard(token: string): Promise<BoardDetail> {
+    return request<BoardDetail>(`/public/boards/${encodeURIComponent(token)}`);
+  },
   listBoards(): Promise<BoardSummary[]> {
     return request<BoardSummary[]>('/boards');
   },
@@ -92,6 +104,18 @@ export const api = {
   deleteColumn(boardId: string, columnId: string): Promise<BoardDetail> {
     return request<BoardDetail>(`/boards/${boardId}/columns/${columnId}`, { method: 'DELETE' });
   },
+  duplicateBoard(boardId: string): Promise<BoardDetail> {
+    return request<BoardDetail>(`/boards/${boardId}/duplicate`, json({}));
+  },
+  setShare(boardId: string, enabled: boolean): Promise<{ shareToken: string | null; hasShareLink: boolean }> {
+    return request<{ shareToken: string | null; hasShareLink: boolean }>(`/boards/${boardId}/share`, json({ enabled }));
+  },
+  clearDone(boardId: string): Promise<BoardDetail> {
+    return request<BoardDetail>(`/boards/${boardId}/cards/clear-done`, json({}));
+  },
+  sortColumn(boardId: string, columnId: string, by: 'dueDate' | 'priority'): Promise<BoardDetail> {
+    return request<BoardDetail>(`/boards/${boardId}/columns/${columnId}/sort`, json({ by }));
+  },
   moveColumn(boardId: string, columnId: string, direction: -1 | 1): Promise<BoardDetail> {
     return request<BoardDetail>(`/boards/${boardId}/columns/${columnId}/move`, json({ direction }));
   },
@@ -101,12 +125,18 @@ export const api = {
   updateCard(
     boardId: string,
     cardId: string,
-    fields: { title: string; description: string; priority: Priority; dueDate: string | null; columnId: string },
+    fields: { title: string; description: string; priority: Priority; dueDate: string | null; labels: string[]; columnId: string },
   ): Promise<BoardDetail> {
     return request<BoardDetail>(`/boards/${boardId}/cards/${cardId}`, { method: 'PATCH', body: JSON.stringify(fields) });
   },
   deleteCard(boardId: string, cardId: string): Promise<BoardDetail> {
     return request<BoardDetail>(`/boards/${boardId}/cards/${cardId}`, { method: 'DELETE' });
+  },
+  createComment(boardId: string, cardId: string, body: string): Promise<BoardComment> {
+    return request<BoardComment>(`/boards/${boardId}/cards/${cardId}/comments`, json({ body }));
+  },
+  deleteComment(boardId: string, cardId: string, commentId: string): Promise<{ deleted: boolean }> {
+    return request<{ deleted: boolean }>(`/boards/${boardId}/cards/${cardId}/comments/${commentId}`, { method: 'DELETE' });
   },
   duplicateCard(boardId: string, cardId: string): Promise<BoardDetail> {
     return request<BoardDetail>(`/boards/${boardId}/cards/${cardId}/duplicate`, json({}));

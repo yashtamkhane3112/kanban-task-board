@@ -1,5 +1,6 @@
 import { motion, useScroll, useSpring, useTransform } from 'motion/react';
 import TiltCard from '../components/TiltCard';
+import CubeDecor from '../components/CubeDecor';
 
 const FEATURES = [
   { title: 'Drag, drop, done', body: 'Cards glide between columns with spring physics — and every card also has move buttons, so dragging is never the only way.', visual: 'drag' },
@@ -7,7 +8,7 @@ const FEATURES = [
   { title: 'Stats that sing', body: 'Overview and Insights turn your boards into progress bars, priority mixes and what is due next.', visual: 'bars' },
   { title: 'Yours, privately', body: 'Register an account and every board stays yours. Other users get a friendly 404, never a peek.', visual: 'lock' },
   { title: 'Templates in one click', body: 'Blank, Study, Project or Content pipelines — pick a shape and start filling it.', visual: 'templates' },
-  { title: 'Make it yours', body: 'Dark mode plus switchable accent colours, from chartreuse lime to coral sunset.', visual: 'palette' },
+  { title: 'Make it yours', body: 'Dark mode plus switchable accent colours — mint pop, pink punch, teal or amber.', visual: 'palette' },
 ] as const;
 
 const STEPS = [
@@ -17,12 +18,12 @@ const STEPS = [
 ];
 
 const SWATCHES = [
-  { name: 'Forest ink', hex: '#14231B', cls: 'sw-ink' },
-  { name: 'Chartreuse', hex: '#B9E62E', cls: 'sw-accent' },
-  { name: 'Warm cream', hex: '#F4F1E6', cls: 'sw-cream' },
-  { name: 'Peach glow', hex: '#FFB59E', cls: 'sw-peach' },
-  { name: 'Mint column', hex: '#8FD0B2', cls: 'sw-mint' },
-  { name: 'Butter', hex: '#E8CF6D', cls: 'sw-butter' },
+  { name: 'Ink', hex: '#0C2432', cls: 'sw-ink' },
+  { name: 'Mint pop', hex: '#2EFFC0', cls: 'sw-accent' },
+  { name: 'Deep teal', hex: '#0A6C7D', cls: 'sw-peach' },
+  { name: 'Pink punch', hex: '#FF5A7A', cls: 'sw-pink' },
+  { name: 'Teal bright', hex: '#12A5BC', cls: 'sw-mint' },
+  { name: 'Foam', hex: '#EAF6F2', cls: 'sw-cream' },
 ];
 
 function FeatureVisual({ kind }: { kind: string }) {
@@ -48,9 +49,9 @@ function FeatureVisual({ kind }: { kind: string }) {
   if (kind === 'palette') {
     return (
       <div className="bento-demo">
-        <span className="dot-demo" style={{ background: '#B9E62E' }} />
-        <span className="dot-demo" style={{ background: '#FF8A66' }} />
-        <span className="dot-demo" style={{ background: '#67C7D4' }} />
+        <span className="dot-demo" style={{ background: '#2EFFC0' }} />
+        <span className="dot-demo" style={{ background: '#FF5A7A' }} />
+        <span className="dot-demo" style={{ background: '#12A5BC' }} />
         <span className="dot-demo" style={{ background: '#F2B63D' }} />
       </div>
     );
@@ -99,12 +100,12 @@ export default function LandingPage({
       <header className="landing-nav">
         <a className="brand landing-brand" href="#top" aria-label="FlowBoard home">
           <svg className="brand-mark" width="34" height="34" viewBox="0 0 64 64" aria-hidden="true">
-            <rect width="64" height="64" rx="14" fill="#12211B" />
-            <rect x="10" y="12" width="12" height="34" rx="3" fill="#C8F751" />
-            <rect x="26" y="12" width="12" height="24" rx="3" fill="#FFB59E" />
-            <rect x="42" y="12" width="12" height="40" rx="3" fill="#8FD0B2" />
-            <rect x="13" y="17" width="6" height="8" rx="1.5" fill="#12211B" />
-            <rect x="45" y="17" width="6" height="8" rx="1.5" fill="#12211B" />
+            <rect width="64" height="64" rx="14" fill="#0C2432" />
+            <rect x="10" y="12" width="12" height="34" rx="3" fill="#2EFFC0" />
+            <rect x="26" y="12" width="12" height="24" rx="3" fill="#FF5A7A" />
+            <rect x="42" y="12" width="12" height="40" rx="3" fill="#12A5BC" />
+            <rect x="13" y="17" width="6" height="8" rx="1.5" fill="#0C2432" />
+            <rect x="45" y="17" width="6" height="8" rx="1.5" fill="#0C2432" />
           </svg>
           <span><span className="brand-name">FlowBoard</span><br /><span className="brand-tag">kanban in motion</span></span>
         </a>
@@ -130,7 +131,7 @@ export default function LandingPage({
               <h1>Boards that move <span className="hl">like you think.</span></h1>
               <p>
                 FlowBoard is a Kanban demo built to be felt, not just used — springy drag and drop,
-                a forest-and-lime palette, 3D-tilting cards and stats that update as you work.
+                an ink-teal and mint palette, 3D-tilting cards and stats that update as you work.
               </p>
               <div className="hero-ctas">
                 <motion.button type="button" className="btn btn-primary hero-cta-main" onClick={() => onStart('register')} whileHover={{ scale: 1.03, rotate: -0.5 }} whileTap={{ scale: 0.97 }}>
@@ -140,6 +141,10 @@ export default function LandingPage({
               </div>
               <div className="hero-points">
                 <span>No setup</span><span>Sample board included</span><span>Works on mobile</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginTop: 20 }}>
+                <CubeDecor className="cube-inline" />
+                <span className="hand-note">yes, that cube spins in pure CSS.<br />no WebGL was harmed.</span>
               </div>
             </motion.div>
 
@@ -229,8 +234,8 @@ export default function LandingPage({
         <section id="palette" className="landing-section">
           <motion.div initial={{ opacity: 0, y: 26 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-80px' }} transition={{ type: 'spring', stiffness: 100, damping: 18 }}>
             <span className="section-eyebrow">The palette</span>
-            <h2>Forest, lime &amp; <span className="hl">warm cream.</span></h2>
-            <p className="section-sub">Deliberately not violet. Switch the accent any time in Settings — lime, coral, sky or amber.</p>
+            <h2>Ink, mint &amp; <span className="hl">pink punch.</span></h2>
+            <p className="section-sub">Taken straight from a creative-code moodboard: deep ink, electric mint, bright teal and one loud pink. Switch the accent any time in Settings.</p>
           </motion.div>
           <div className="swatch-grid">
             {SWATCHES.map((s, i) => (

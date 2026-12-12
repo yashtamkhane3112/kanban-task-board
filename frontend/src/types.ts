@@ -15,6 +15,7 @@ export interface Card {
   description: string;
   priority: Priority;
   dueDate: string | null;
+  labels: string[];
   position: number;
   createdAt: string;
   updatedAt: string;
@@ -28,14 +29,26 @@ export interface ColumnWithCards {
   cards: Card[];
 }
 
+export interface BoardComment {
+  id: string;
+  boardId: string;
+  cardId: string;
+  authorId: string;
+  authorName: string;
+  body: string;
+  createdAt: string;
+}
+
 export interface BoardDetail {
   id: string;
   ownerId: string;
   name: string;
   description: string;
+  hasShareLink: boolean;
   createdAt: string;
   updatedAt: string;
   columns: ColumnWithCards[];
+  comments: BoardComment[];
 }
 
 export interface BoardSummary {
@@ -48,6 +61,12 @@ export interface BoardSummary {
   columnCount: number;
   cardCount: number;
   doneCount: number;
+  hasShareLink?: boolean;
+}
+
+export interface SearchResults {
+  cards: Array<Card & { boardName: string; columnTitle: string }>;
+  boards: BoardSummary[];
 }
 
 export interface AuthResponse {
@@ -55,7 +74,7 @@ export interface AuthResponse {
   user: User;
 }
 
-export type Accent = 'lime' | 'coral' | 'sky' | 'amber';
+export type Accent = 'mint' | 'coral' | 'sky' | 'amber';
 export type BoardTemplate = 'blank' | 'study' | 'project' | 'content';
 export type AppView = 'overview' | 'board' | 'insights' | 'settings';
 

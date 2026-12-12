@@ -14,6 +14,7 @@ import LandingPage from './pages/LandingPage';
 import OverviewPage from './pages/OverviewPage';
 import InsightsPage from './pages/InsightsPage';
 import SettingsPage from './pages/SettingsPage';
+import CubeDecor from './components/CubeDecor';
 
 const PRIORITIES: Priority[] = ['low', 'medium', 'high', 'urgent'];
 const FILTERS: Array<'all' | Priority> = ['all', ...PRIORITIES];
@@ -31,7 +32,7 @@ function dueInfo(card: Card, columnTitle: string): { label: string; overdue: boo
   const diff = Math.round((new Date(card.dueDate + 'T00:00:00').getTime() - new Date(todayStr() + 'T00:00:00').getTime()) / 86400000);
   const overdue = diff < 0 && !isDoneTitle(columnTitle);
   const pretty = new Date(card.dueDate + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-  const label = diff < 0 ? `${-diff}d overdue` : diff === 0 ? 'Due today' : diff === 1 ? 'Due tomorrow' : `Due ${pretty}`;
+  const label = diff < 0 ? (isDoneTitle(columnTitle) ? `Due ${pretty}` : `${-diff}d overdue`) : diff === 0 ? 'Due today' : diff === 1 ? 'Due tomorrow' : `Due ${pretty}`;
   return { label, overdue };
 }
 function initials(name: string) {
@@ -61,12 +62,12 @@ function moveCardLocal(detail: BoardDetail, cardId: string, targetColumnId: stri
 function LogoMark() {
   return (
     <svg className="brand-mark" width="38" height="38" viewBox="0 0 64 64" aria-hidden="true">
-      <rect width="64" height="64" rx="14" fill="#12211B" />
-      <rect x="10" y="12" width="12" height="34" rx="3" fill="#C8F751" />
-      <rect x="26" y="12" width="12" height="24" rx="3" fill="#FFB59E" />
-      <rect x="42" y="12" width="12" height="40" rx="3" fill="#8FD0B2" />
-      <rect x="13" y="17" width="6" height="8" rx="1.5" fill="#12211B" />
-      <rect x="45" y="17" width="6" height="8" rx="1.5" fill="#12211B" />
+      <rect width="64" height="64" rx="14" fill="#0C2432" />
+      <rect x="10" y="12" width="12" height="34" rx="3" fill="#2EFFC0" />
+      <rect x="26" y="12" width="12" height="24" rx="3" fill="#FF5A7A" />
+      <rect x="42" y="12" width="12" height="40" rx="3" fill="#12A5BC" />
+      <rect x="13" y="17" width="6" height="8" rx="1.5" fill="#0C2432" />
+      <rect x="45" y="17" width="6" height="8" rx="1.5" fill="#0C2432" />
     </svg>
   );
 }
@@ -137,10 +138,14 @@ function LoginScreen({
           </motion.h1>
           <motion.p initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.16, type: 'spring', stiffness: 90, damping: 16 }}>
             A practice Kanban board with a twist — springy cards, a
-            forest-and-lime palette, and a board that feels alive when you drag, filter and finish things.
+            ink-teal and mint palette, and a board that feels alive when you drag, filter and finish things.
           </motion.p>
           <div className="hero-points">
             <span>Drag &amp; drop</span><span>Due dates</span><span>Priority power</span><span>Dark mode</span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginTop: 18 }}>
+            <CubeDecor className="cube-inline" />
+            <span className="hand-note">made by a human — probably.<br />drag stuff, break stuff, fix stuff.</span>
           </div>
         </div>
 
@@ -251,6 +256,12 @@ function BoardModal({
   const [name, setName] = useState(initial?.name || '');
   const [description, setDescription] = useState(initial?.description || '');
   const [template, setTemplate] = useState<'blank' | 'study' | 'project' | 'content'>('blank');
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -319,14 +330,16 @@ function BoardModal({
 }
 
 function CardModal({
-  detail, card, onClose, onSaved, onDeleted, onDuplicated,
+  detail, card, currentUserId, onClose, onSaved, onDeleted, onDuplicated, onDetailChange,
 }: {
   detail: BoardDetail;
   card: Card;
+  currentUserId: string;
   onClose: () => void;
   onSaved: (d: BoardDetail) => void;
   onDeleted: (d: BoardDetail) => void;
   onDuplicated?: (d: BoardDetail) => void;
+  onDetailChange?: (d: BoardDetail) => void;
 }) {
   const column = detail.columns.find((c) => c.id === card.columnId);
   const [title, setTitle] = useState(card.title);
@@ -334,14 +347,25 @@ function CardModal({
   const [priority, setPriority] = useState<Priority>(card.priority);
   const [dueDate, setDueDate] = useState(card.dueDate || '');
   const [columnId, setColumnId] = useState(card.columnId);
+  const [labelsText, setLabelsText] = useState((card.labels || []).join(', '));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [cardComments, setCardComments] = useState(() => (detail.comments || []).filter((c) => c.cardId === card.id));
+  const [commentDraft, setCommentDraft] = useState('');
+  const [commentBusy, setCommentBusy] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   async function submit(ev: React.FormEvent) {
     ev.preventDefault();
     setError(''); setBusy(true);
     try {
-      const saved = await api.updateCard(detail.id, card.id, { title, description, priority, dueDate: dueDate || null, columnId });
+      const labels = [...new Set(labelsText.split(',').map((s) => s.trim()).filter(Boolean))].slice(0, 8);
+      const saved = await api.updateCard(detail.id, card.id, { title, description, priority, dueDate: dueDate || null, labels, columnId });
       onSaved(saved);
     } catch (err) { setError(errorMessage(err)); } finally { setBusy(false); }
   }
@@ -355,6 +379,29 @@ function CardModal({
     setError(''); setBusy(true);
     try { (onDuplicated || onSaved)(await api.duplicateCard(detail.id, card.id)); }
     catch (err) { setError(errorMessage(err)); } finally { setBusy(false); }
+  }
+  async function refreshParent() {
+    if (!onDetailChange) return;
+    try { onDetailChange(await api.getBoard(detail.id)); } catch { /* comment already applied locally */ }
+  }
+  async function submitComment() {
+    const body = commentDraft.trim();
+    if (!body) return;
+    setCommentBusy(true);
+    try {
+      const created = await api.createComment(detail.id, card.id, body);
+      setCardComments((prev) => [...prev, created]);
+      setCommentDraft('');
+      void refreshParent();
+    } catch (err) { setError(errorMessage(err)); } finally { setCommentBusy(false); }
+  }
+  async function removeComment(commentId: string) {
+    setCommentBusy(true);
+    try {
+      await api.deleteComment(detail.id, card.id, commentId);
+      setCardComments((prev) => prev.filter((c) => c.id !== commentId));
+      void refreshParent();
+    } catch (err) { setError(errorMessage(err)); } finally { setCommentBusy(false); }
   }
 
   return (
@@ -386,6 +433,10 @@ function CardModal({
             <label htmlFor="card-due">Due date</label>
             <input id="card-due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
           </div>
+          <div className="field">
+            <label htmlFor="card-labels">Labels <span style={{ fontWeight: 500 }}>(comma separated, max 8)</span></label>
+            <input id="card-labels" value={labelsText} onChange={(e) => setLabelsText(e.target.value)} maxLength={200} placeholder="qa, design, urgent-fix" />
+          </div>
           <div className="field" style={{ marginBottom: 0 }}>
             <label htmlFor="card-column">Column</label>
             <select id="card-column" value={columnId} onChange={(e) => setColumnId(e.target.value)}>
@@ -393,6 +444,31 @@ function CardModal({
             </select>
           </div>
           {error && <div className="form-error" role="alert" style={{ marginTop: 14 }}>{error}</div>}
+          <div className="comments-block">
+            <h3>Comments ({cardComments.length})</h3>
+            {cardComments.length === 0 && <p className="filter-note" style={{ margin: '0 0 4px' }}>No comments yet — say the thing, future you says thanks.</p>}
+            {cardComments.map((comment) => (
+              <div key={comment.id} className="comment-item">
+                <span className="avatar" style={{ width: 30, height: 30, borderRadius: 10, fontSize: 12 }} aria-hidden="true">{initials(comment.authorName)}</span>
+                <div className="comment-body-wrap">
+                  <div className="comment-head"><strong>{comment.authorName}</strong> · {new Date(comment.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</div>
+                  <p className="comment-body">{comment.body}</p>
+                </div>
+                {comment.authorId === currentUserId && (
+                  <button type="button" className="text-btn danger" aria-label="Delete comment" disabled={commentBusy} onClick={() => void removeComment(comment.id)}>✕</button>
+                )}
+              </div>
+            ))}
+            <div className="comment-form">
+              <input
+                value={commentDraft} maxLength={500} placeholder="Write a comment…"
+                aria-label="Write a comment"
+                onChange={(e) => setCommentDraft(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void submitComment(); } }}
+              />
+              <button type="button" className="btn btn-primary btn-small" disabled={commentBusy || !commentDraft.trim()} onClick={() => void submitComment()}>Post</button>
+            </div>
+          </div>
           <div className="modal-actions">
             <button type="button" className="btn btn-danger" onClick={remove} disabled={busy}>Delete card</button>
             <button type="button" className="btn btn-ghost" onClick={duplicate} disabled={busy}>Duplicate</button>
@@ -424,6 +500,8 @@ interface ColumnProps {
   onEditCard: (card: Card) => void;
   onDeleteCard: (card: Card) => void;
   onMoveCard: (card: Card, targetColumnId: string, targetIndex: number) => void;
+  onSort: (column: ColumnWithCards, by: 'dueDate' | 'priority') => void;
+  commentCounts: Record<string, number>;
 }
 
 function ColumnView(props: ColumnProps) {
@@ -468,6 +546,8 @@ function ColumnView(props: ColumnProps) {
             disabled={columnIndex === 0} onClick={() => props.onMoveColumn(column, -1)}>←</button>
           <button type="button" className="mini-btn" title="Move column right" aria-label={`Move column ${column.title} right`}
             disabled={columnIndex === props.totalColumns - 1} onClick={() => props.onMoveColumn(column, 1)}>→</button>
+          <button type="button" className="mini-btn sort-btn" title="Sort cards by due date, soonest first" aria-label={`Sort cards in ${column.title} by due date`}
+            disabled={column.cards.length < 2} onClick={() => props.onSort(column, 'dueDate')}>Sort</button>
           <button type="button" className="mini-btn" title="Rename column" aria-label={`Rename column ${column.title}`}
             onClick={() => { setRenameDraft(column.title); setRenaming(true); }}>✎</button>
           <button type="button" className="mini-btn" title="Delete column" aria-label={`Delete column ${column.title}`}
@@ -496,17 +576,24 @@ function ColumnView(props: ColumnProps) {
                     >
                       <motion.article
                         className={`card-inner priority-${card.priority}`}
+                        style={{ transformPerspective: 700 }}
                         initial={{ opacity: 0, y: 14 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ type: 'spring', stiffness: 220, damping: 22, delay: Math.min(index * 0.035, 0.3) }}
-                        whileHover={{ y: -3, rotate: -0.3 }}
+                        whileHover={{ y: -4, rotate: -0.4, rotateX: 3, rotateY: -2 }}
                       >
                         <div className="card-top">
                           <span className={`badge priority-${card.priority}`}>{card.priority}</span>
                           {due && <span className={`due-chip${due.overdue ? ' overdue' : ''}`}>{due.label}</span>}
+                          {(props.commentCounts[card.id] || 0) > 0 && <span className="due-chip">{props.commentCounts[card.id]} comments</span>}
                         </div>
                         <h4 className="card-title">{card.title}</h4>
                         {card.description && <p className="card-desc">{card.description}</p>}
+                        {(card.labels || []).length > 0 && (
+                          <div className="label-chips">
+                            {card.labels.map((label) => <span key={label} className="label-chip">{label}</span>)}
+                          </div>
+                        )}
                         <div className="card-foot">
                           <div className="move-group" role="group" aria-label={`Move card ${card.title}`}>
                             <button type="button" className="mini-btn" aria-label={`Move ${card.title} up`} title="Move up"
@@ -559,13 +646,68 @@ function ColumnView(props: ColumnProps) {
   );
 }
 
+/* ---------------- Public shared board (read-only) ---------------- */
+
+function PublicBoardView({ detail, onBack }: { detail: BoardDetail; onBack: () => void }) {
+  const total = detail.columns.reduce((n, c) => n + c.cards.length, 0);
+  return (
+    <div className="public-wrap">
+      <div className="brand" style={{ marginBottom: 18 }}>
+        <LogoMark />
+        <div>
+          <div className="brand-name">FlowBoard</div>
+          <div className="brand-tag">shared board — looking only</div>
+        </div>
+      </div>
+      <div className="public-banner">
+        <span className="hand-note">someone shared this with you —</span>
+        <span>You can look around, but you cannot move, edit or delete anything here.</span>
+        <span className="spacer" />
+        <button type="button" className="btn btn-primary btn-small" onClick={onBack}>Make my own board</button>
+      </div>
+      <h1 style={{ margin: '4px 0 6px', fontSize: 34 }}>{detail.name}</h1>
+      <p style={{ color: 'var(--muted)', margin: '0 0 18px' }}>{detail.description || 'No description.'} · {total} cards</p>
+      <div className="public-columns">
+        {detail.columns.map((col, i) => (
+          <section key={col.id} className={`column tint-${i % 5}`} aria-label={`Column ${col.title}`}>
+            <div className="column-head">
+              <span className="col-dot" aria-hidden="true" />
+              <h3 className="col-title">{col.title}</h3>
+              <span className="col-count">{col.cards.length}</span>
+            </div>
+            <div className="card-list" style={{ overflow: 'visible', maxHeight: 'none' }}>
+              {col.cards.map((card) => {
+                const due = dueInfo(card, col.title);
+                return (
+                  <article key={card.id} className={`card-inner priority-${card.priority}`}>
+                    <div className="card-top">
+                      <span className={`badge priority-${card.priority}`}>{card.priority}</span>
+                      {due && <span className={`due-chip${due.overdue ? ' overdue' : ''}`}>{due.label}</span>}
+                    </div>
+                    <h4 className="card-title">{card.title}</h4>
+                    {card.description && <p className="card-desc" style={{ WebkitLineClamp: 4 }}>{card.description}</p>}
+                    {(card.labels || []).length > 0 && (
+                      <div className="label-chips">{card.labels.map((label) => <span key={label} className="label-chip">{label}</span>)}</div>
+                    )}
+                  </article>
+                );
+              })}
+              {col.cards.length === 0 && <p className="filter-note" style={{ textAlign: 'center' }}>No cards here</p>}
+            </div>
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /* ---------------- App ---------------- */
 
 export default function App() {
   const [theme, setTheme] = useState<string>(() => localStorage.getItem('flowboard-theme') || (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
   const [accent, setAccent] = useState<Accent>(() => {
     const saved = localStorage.getItem('flowboard-accent');
-    return saved === 'coral' || saved === 'sky' || saved === 'amber' ? saved : 'lime';
+    return saved === 'coral' || saved === 'sky' || saved === 'amber' ? saved : 'mint';
   });
   const [view, setView] = useState<AppView>(() => {
     const saved = localStorage.getItem('flowboard-view');
@@ -574,6 +716,12 @@ export default function App() {
   const [showAuth, setShowAuth] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('register');
   const [serverStats, setServerStats] = useState<Stats | null>(null);
+  const [shareLink, setShareLink] = useState<string | null>(null);
+  const [shareBusy, setShareBusy] = useState(false);
+  const [shareToken] = useState(() => new URLSearchParams(window.location.search).get('share'));
+  const [publicBoard, setPublicBoard] = useState<BoardDetail | null>(null);
+  const [publicState, setPublicState] = useState<'loading' | 'ready' | 'error'>(shareToken ? 'loading' : 'ready');
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [user, setUser] = useState<User | null>(null);
   const [booting, setBooting] = useState<boolean>(() => Boolean(getToken()));
   const [boards, setBoards] = useState<BoardSummary[]>([]);
@@ -601,6 +749,29 @@ export default function App() {
 
   useEffect(() => {
     localStorage.setItem('flowboard-view', view);
+  }, [view]);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [view, user]);
+
+  useEffect(() => {
+    if (!shareToken) return;
+    api.getPublicBoard(shareToken)
+      .then((d) => { setPublicBoard(d); setPublicState('ready'); })
+      .catch(() => setPublicState('error'));
+  }, [shareToken]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || view !== 'board') return;
+      const target = e.target as HTMLElement | null;
+      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+      e.preventDefault();
+      searchInputRef.current?.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, [view]);
 
   function showToast(message: string, type: 'ok' | 'error' = 'ok') {
@@ -649,7 +820,7 @@ export default function App() {
   useEffect(() => {
     if (!user || !selectedId) { setDetail(null); return; }
     localStorage.setItem('flowboard-board-id', selectedId);
-    setSearch(''); setPriorityFilter('all');
+    setSearch(''); setPriorityFilter('all'); setShareLink(null);
     setLoadingDetail(true);
     api.getBoard(selectedId)
       .then(setDetail)
@@ -690,6 +861,12 @@ export default function App() {
       }
     }
     return { total, done, overdue };
+  }, [detail]);
+
+  const commentCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const c of detail?.comments || []) counts[c.cardId] = (counts[c.cardId] || 0) + 1;
+    return counts;
   }, [detail]);
 
   function applyDetail(next: BoardDetail) {
@@ -737,6 +914,28 @@ export default function App() {
       </div>
     );
   }
+  if (shareToken) {
+    const goHome = () => window.history.replaceState(null, '', window.location.pathname);
+    if (publicState === 'error') {
+      return (
+        <div className="loading-screen">
+          <LogoMark />
+          <p>This share link is not live any more — the owner may have turned it off.</p>
+          <button type="button" className="btn btn-primary" onClick={goHome}>Go to FlowBoard home</button>
+        </div>
+      );
+    }
+    if (!publicBoard) {
+      return (
+        <div className="loading-screen">
+          <div className="spinner" aria-hidden="true" />
+          <span>Opening shared board…</span>
+        </div>
+      );
+    }
+    return <PublicBoardView detail={publicBoard} onBack={goHome} />;
+  }
+
   if (!user) {
     if (!showAuth) {
       return (
@@ -879,6 +1078,51 @@ export default function App() {
                 </div>
                 <div className="board-actions">
                   <button
+                    type="button" className="btn btn-ghost" disabled={shareBusy}
+                    onClick={async () => {
+                      setShareBusy(true);
+                      try {
+                        const r = await api.setShare(detail.id, true);
+                        const link = `${window.location.origin}/?share=${r.shareToken}`;
+                        setShareLink(link);
+                        setDetail({ ...detail, hasShareLink: true });
+                        try {
+                          await navigator.clipboard.writeText(link);
+                          showToast('Share link copied — anyone with it can view');
+                        } catch {
+                          showToast('Share link ready below — copy it manually');
+                        }
+                      } catch (err) { handleError(err); } finally { setShareBusy(false); }
+                    }}
+                  >
+                    Share board
+                  </button>
+                  <button
+                    type="button" className="btn btn-ghost"
+                    onClick={async () => {
+                      try {
+                        const copy = await api.duplicateBoard(detail.id);
+                        setSelectedId(copy.id);
+                        applyDetail(copy);
+                        showToast('Board duplicated');
+                      } catch (err) { handleError(err); }
+                    }}
+                  >
+                    Duplicate board
+                  </button>
+                  {boardStats.done > 0 && (
+                    <button
+                      type="button" className="btn btn-ghost"
+                      onClick={async () => {
+                        if (!window.confirm(`Remove all ${boardStats.done} done card${boardStats.done === 1 ? '' : 's'} from this board?`)) return;
+                        try { applyDetail(await api.clearDone(detail.id)); showToast('Done cards cleared — tidy!'); }
+                        catch (err) { handleError(err); }
+                      }}
+                    >
+                      Clear done ({boardStats.done})
+                    </button>
+                  )}
+                  <button
                     type="button" className="btn btn-ghost"
                     onClick={() => {
                       const blob = new Blob([JSON.stringify(detail, null, 2)], { type: 'application/json' });
@@ -897,6 +1141,43 @@ export default function App() {
                 </div>
               </div>
 
+              <AnimatePresence>
+                {shareLink && (
+                  <motion.div
+                    className="share-panel"
+                    initial={{ opacity: 0, y: -8, scale: 0.99 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -8 }}
+                    transition={{ type: 'spring', stiffness: 240, damping: 22 }}
+                  >
+                    <input readOnly value={shareLink} aria-label="Share link" onFocus={(e) => e.target.select()} />
+                    <button
+                      type="button" className="btn btn-primary btn-small"
+                      onClick={async () => {
+                        try { await navigator.clipboard.writeText(shareLink); showToast('Link copied'); }
+                        catch { showToast('Select the link and copy it manually'); }
+                      }}
+                    >
+                      Copy link
+                    </button>
+                    <button
+                      type="button" className="btn btn-danger btn-small" disabled={shareBusy}
+                      onClick={async () => {
+                        setShareBusy(true);
+                        try {
+                          await api.setShare(detail.id, false);
+                          setShareLink(null);
+                          setDetail({ ...detail, hasShareLink: false });
+                          loadBoards(detail.id).catch(() => undefined);
+                          showToast('Share link turned off');
+                        } catch (err) { handleError(err); } finally { setShareBusy(false); }
+                      }}
+                    >
+                      Turn off link
+                    </button>
+                    <span className="share-note">Anyone with this link can look at the board — no account, no editing. Turn it off any time.</span>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
               <div className="stats-row" aria-label="Board statistics">
                 <motion.span className="stat-chip" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.05, type: 'spring', stiffness: 220, damping: 18 }}>
                   <span className="dot" /><span className="stat-value">{boardStats.total}</span><span className="stat-label">cards</span>
@@ -911,12 +1192,14 @@ export default function App() {
 
               <div className="toolbar">
                 <div className="search-box">
-                  <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search cards by title or description…" aria-label="Search cards" />
+                  <input ref={searchInputRef} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search cards by title or description…" aria-label="Search cards" />
                 </div>
                 <select className="filter-select" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value as 'all' | Priority)} aria-label="Filter by priority">
                   {FILTERS.map((f) => <option key={f} value={f}>{f === 'all' ? 'All priorities' : f[0].toUpperCase() + f.slice(1)}</option>)}
                 </select>
-                {filterActive && <span className="filter-note">Filtering — drag &amp; move buttons are paused so order stays correct. Clear search to reorder.</span>}
+                {filterActive
+                  ? <span className="filter-note">Filtering — drag &amp; move buttons are paused so order stays correct. Clear search to reorder.</span>
+                  : <span className="filter-note">Tip: press <strong>/</strong> to search · <strong>Esc</strong> closes dialogs</span>}
               </div>
 
               <DragDropContext onDragEnd={onDragEnd}>
@@ -962,6 +1245,11 @@ export default function App() {
                             catch (err) { handleError(err); }
                           }}
                           onMoveCard={(card, targetColumnId, targetIndex) => { void moveCardAndApply(card, targetColumnId, targetIndex); }}
+                          onSort={async (column, by) => {
+                            try { applyDetail(await api.sortColumn(detail.id, column.id, by)); showToast('Column sorted by due date'); }
+                            catch (err) { handleError(err); }
+                          }}
+                          commentCounts={commentCounts}
                         />
                       );
                     })}
@@ -1002,7 +1290,7 @@ export default function App() {
               setBoardModal(null);
               setSelectedId(saved.id);
               applyDetail(saved);
-              showToast(boardModal === 'edit' ? 'Board updated' : 'Board created');
+              showToast(boardModal === 'edit' ? 'Board updated' : 'Board created — go wild');
             }}
             onDeleted={(boardId) => {
               setBoardModal(null);
@@ -1019,8 +1307,10 @@ export default function App() {
             key={editingCard.id}
             detail={detail}
             card={detail.columns.flatMap((c) => c.cards).find((c) => c.id === editingCard.id) || editingCard}
+            currentUserId={user.id}
+            onDetailChange={(d) => applyDetail(d)}
             onClose={() => setEditingCard(null)}
-            onSaved={(saved) => { setEditingCard(null); applyDetail(saved); showToast('Card saved'); }}
+            onSaved={(saved) => { setEditingCard(null); applyDetail(saved); showToast('Saved — looking sharp'); }}
             onDeleted={(saved) => { setEditingCard(null); applyDetail(saved); showToast('Card deleted'); }}
             onDuplicated={(saved) => { setEditingCard(null); applyDetail(saved); showToast('Card duplicated'); }}
           />
