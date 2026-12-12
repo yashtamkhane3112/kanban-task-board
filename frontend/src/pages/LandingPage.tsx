@@ -1,6 +1,7 @@
+import { useRef } from 'react';
 import { motion, useScroll, useSpring, useTransform } from 'motion/react';
 import TiltCard from '../components/TiltCard';
-import CubeDecor from '../components/CubeDecor';
+import { DARK_BGS, type DarkBg } from '../types';
 
 const FEATURES = [
   { title: 'Drag, drop, done', body: 'Cards glide between columns with spring physics — and every card also has move buttons, so dragging is never the only way.', visual: 'drag' },
@@ -77,21 +78,59 @@ function FeatureVisual({ kind }: { kind: string }) {
   );
 }
 
+const CAROUSEL_FACES = [
+  { title: 'Sprint', meta: '12 cards · 4 done', bg: 'linear-gradient(150deg, #2effc0, #0e9bb5)', ink: '#06231b' },
+  { title: 'Study', meta: 'Revision in progress', bg: 'linear-gradient(150deg, #ff8fa3, #ff5a7a)', ink: '#3a0e1e' },
+  { title: 'Launch', meta: 'Due Friday', bg: 'linear-gradient(150deg, #35d3e8, #0a6c7d)', ink: '#04222b' },
+  { title: 'Content', meta: 'Editing draft 2', bg: 'linear-gradient(150deg, #f7c948, #ff9a75)', ink: '#3a2805' },
+  { title: 'Home', meta: 'Paint the hallway', bg: 'linear-gradient(150deg, #8fd0b2, #17c964)', ink: '#0e2a1c' },
+  { title: 'Inbox zero', meta: 'Almost there', bg: 'linear-gradient(150deg, #b8e6ff, #12a5bc)', ink: '#062a33' },
+];
+
+/** Pure-CSS 3D ring carousel: six board cards orbiting in preserve-3d space. Pauses on hover. */
+function Carousel3D() {
+  return (
+    <div className="carousel-scene" aria-label="Rotating showcase of board types" role="img">
+      <div className="carousel-ring">
+        {CAROUSEL_FACES.map((f, i) => (
+          <div
+            key={f.title}
+            className="carousel-face"
+            style={{ transform: `rotateY(${i * 60}deg) translateZ(172px)`, background: f.bg, color: f.ink }}
+          >
+            <strong>{f.title}</strong>
+            <span>{f.meta}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function LandingPage({
   theme,
   onToggleTheme,
   onStart,
   hasToken,
+  darkBg,
+  onDarkBgChange,
 }: {
   theme: string;
   onToggleTheme: () => void;
   onStart: (mode: 'login' | 'register') => void;
   hasToken: boolean;
+  darkBg: DarkBg;
+  onDarkBgChange: (b: DarkBg) => void;
 }) {
   const { scrollYProgress, scrollY } = useScroll();
   const progress = useSpring(scrollYProgress, { stiffness: 120, damping: 26, mass: 0.4 });
   const heroParallax = useTransform(scrollY, [0, 700], [0, -70]);
   const orbParallax = useTransform(scrollY, [0, 700], [0, 90]);
+  const heroRotateX = useTransform(scrollY, [0, 700], [0, 22]);
+  const heroRotateY = useTransform(scrollY, [0, 700], [0, -12]);
+  const hscrollRef = useRef<HTMLElement>(null);
+  const { scrollYProgress: hscrollProgress } = useScroll({ target: hscrollRef, offset: ['start start', 'end end'] });
+  const hscrollX = useTransform(hscrollProgress, [0, 1], ['0%', '-52%']);
 
   return (
     <div className="landing">
@@ -125,10 +164,27 @@ export default function LandingPage({
         <section className="landing-hero">
           <motion.div className="orb orb-a" style={{ x: orbParallax }} aria-hidden="true" />
           <motion.div className="orb orb-b" style={{ y: heroParallax }} aria-hidden="true" />
+          <div className="hero-floor" aria-hidden="true" />
           <div className="landing-hero-grid">
             <motion.div initial={{ opacity: 0, y: 28 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 100, damping: 18 }}>
               <span className="hero-eyebrow">A practice project with production manners</span>
-              <h1>Boards that move <span className="hl">like you think.</span></h1>
+              <h1 aria-label="Boards that move like you think.">
+                {[
+                  { t: 'Boards', hl: false }, { t: 'that', hl: false }, { t: 'move', hl: false },
+                  { t: 'like', hl: true }, { t: 'you', hl: true }, { t: 'think.', hl: true },
+                ].map((w, i) => (
+                  <motion.span
+                    key={i}
+                    className={w.hl ? 'hl word' : 'word'}
+                    style={{ transformPerspective: 700 }}
+                    initial={{ opacity: 0, y: 26, rotateX: 55 }}
+                    animate={{ opacity: 1, y: 0, rotateX: 0 }}
+                    transition={{ delay: 0.12 + i * 0.07, type: 'spring', stiffness: 160, damping: 17 }}
+                  >
+                    {w.t}{' '}
+                  </motion.span>
+                ))}
+              </h1>
               <p>
                 FlowBoard is a Kanban demo built to be felt, not just used — springy drag and drop,
                 an ink-teal and mint palette, 3D-tilting cards and stats that update as you work.
@@ -142,13 +198,12 @@ export default function LandingPage({
               <div className="hero-points">
                 <span>No setup</span><span>Sample board included</span><span>Works on mobile</span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginTop: 20 }}>
-                <CubeDecor className="cube-inline" />
-                <span className="hand-note">yes, that cube spins in pure CSS.<br />no WebGL was harmed.</span>
+              <div style={{ marginTop: 18 }}>
+                <span className="hand-note">scroll down — the board travels sideways. literally.</span>
               </div>
             </motion.div>
 
-            <motion.div style={{ y: heroParallax }} initial={{ opacity: 0, y: 36 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15, type: 'spring', stiffness: 90, damping: 17 }}>
+            <motion.div style={{ y: heroParallax, rotateX: heroRotateX, rotateY: heroRotateY, transformPerspective: 1100 }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15, duration: 0.4 }}>
               <TiltCard maxTilt={9} className="landing-tilt">
                 <div className="float-chip a">Due today</div>
                 <div className="float-chip b">Flow state: on</div>
@@ -186,6 +241,31 @@ export default function LandingPage({
           </div>
         </div>
 
+        <section ref={hscrollRef} className="hscroll-section" aria-label="FlowBoard in motion — horizontal scroll showcase">
+          <div className="hscroll-sticky">
+            <div className="hscroll-head">
+              <span className="section-eyebrow">Keep scrolling</span>
+              <h2>The board travels <span className="hl">sideways.</span></h2>
+            </div>
+            <motion.div className="hscroll-track" style={{ x: hscrollX }}>
+              {[
+                { n: '01', title: 'Drag it', body: 'Cards glide between columns with spring physics. Release mid-air and they settle like they meant it.', visual: 'drag' },
+                { n: '02', title: 'Tilt it', body: 'Boards, stats and this very page lean in 3D toward your cursor — pure CSS, no WebGL tax.', visual: 'priority' },
+                { n: '03', title: 'Measure it', body: 'Overview and Insights turn raw cards into progress, priority mixes and what is due next.', visual: 'bars' },
+                { n: '04', title: 'Share it', body: 'One link, read-only, no account needed. Turn it off when the tour is over.', visual: 'templates' },
+              ].map((p) => (
+                <article key={p.n} className="hscroll-card">
+                  <span className="hscroll-num">{p.n}</span>
+                  <h3>{p.title}</h3>
+                  <p>{p.body}</p>
+                  <FeatureVisual kind={p.visual} />
+                </article>
+              ))}
+            </motion.div>
+            <p className="filter-note">Scroll down to travel →</p>
+          </div>
+        </section>
+
         <section id="features" className="landing-section">
           <motion.div initial={{ opacity: 0, y: 26 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-80px' }} transition={{ type: 'spring', stiffness: 100, damping: 18 }}>
             <span className="section-eyebrow">Why it feels different</span>
@@ -201,7 +281,8 @@ export default function LandingPage({
                 whileInView={{ opacity: 1, y: 0, rotateX: 0 }}
                 viewport={{ once: true, margin: '-60px' }}
                 transition={{ delay: (i % 3) * 0.08, type: 'spring', stiffness: 120, damping: 19 }}
-                whileHover={{ y: -5 }}
+                whileHover={{ y: -5, rotateY: -2, rotateX: 1 }}
+                style={{ transformPerspective: 800 }}
               >
                 <FeatureVisual kind={f.visual} />
                 <h3>{f.title}</h3>
@@ -237,7 +318,28 @@ export default function LandingPage({
             <h2>Ink, mint &amp; <span className="hl">pink punch.</span></h2>
             <p className="section-sub">Taken straight from a creative-code moodboard: deep ink, electric mint, bright teal and one loud pink. Switch the accent any time in Settings.</p>
           </motion.div>
-          <div className="swatch-grid">
+          <div className="dark-mood-grid" role="group" aria-label="Dark background moods">
+            {DARK_BGS.map((b, i) => (
+              <motion.button
+                key={b.key} type="button"
+                className={`dark-mood${darkBg === b.key && theme === 'dark' ? ' active' : ''}`}
+                style={{ background: b.hex }}
+                aria-pressed={darkBg === b.key && theme === 'dark'}
+                onClick={() => { if (theme !== 'dark') onToggleTheme(); onDarkBgChange(b.key); }}
+                initial={{ opacity: 0, y: 22, rotateX: 18 }}
+                whileInView={{ opacity: 1, y: 0, rotateX: 0 }}
+                viewport={{ once: true, margin: '-40px' }}
+                transition={{ delay: i * 0.06, type: 'spring', stiffness: 150, damping: 18 }}
+                whileHover={{ y: -5, rotate: -1 }}
+                whileTap={{ scale: 0.97 }}
+              >
+                <strong>{b.label}</strong>
+                <span>{b.hex}</span>
+              </motion.button>
+            ))}
+          </div>
+          <p className="filter-note" style={{ marginTop: 10 }}>↑ Try them right here — the page flips to that dark mood instantly. The same picker lives in Settings.</p>
+          <div className="swatch-grid" style={{ marginTop: 22 }}>
             {SWATCHES.map((s, i) => (
               <motion.div
                 key={s.name} className={`swatch ${s.cls}`}
@@ -250,6 +352,16 @@ export default function LandingPage({
               </motion.div>
             ))}
           </div>
+        </section>
+
+        <section className="landing-section" style={{ textAlign: 'center' }}>
+          <motion.div initial={{ opacity: 0, y: 26 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-80px' }} transition={{ type: 'spring', stiffness: 100, damping: 18 }}>
+            <span className="section-eyebrow">Give it a spin</span>
+            <h2>Boards, in <span className="hl">actual 3D.</span></h2>
+            <p className="section-sub" style={{ marginInline: 'auto' }}>Six board moods orbiting in pure CSS 3D — hover to pause and read them all.</p>
+          </motion.div>
+          <Carousel3D />
+          <span className="hand-note">no WebGL was harmed making this carousel</span>
         </section>
 
         <section className="landing-cta">

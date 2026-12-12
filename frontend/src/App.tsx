@@ -14,7 +14,6 @@ import LandingPage from './pages/LandingPage';
 import OverviewPage from './pages/OverviewPage';
 import InsightsPage from './pages/InsightsPage';
 import SettingsPage from './pages/SettingsPage';
-import CubeDecor from './components/CubeDecor';
 
 const PRIORITIES: Priority[] = ['low', 'medium', 'high', 'urgent'];
 const FILTERS: Array<'all' | Priority> = ['all', ...PRIORITIES];
@@ -143,9 +142,8 @@ function LoginScreen({
           <div className="hero-points">
             <span>Drag &amp; drop</span><span>Due dates</span><span>Priority power</span><span>Dark mode</span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginTop: 18 }}>
-            <CubeDecor className="cube-inline" />
-            <span className="hand-note">made by a human — probably.<br />drag stuff, break stuff, fix stuff.</span>
+          <div style={{ marginTop: 18 }}>
+            <span className="hand-note">made by a human — probably. drag stuff, break stuff, fix stuff.</span>
           </div>
         </div>
 
@@ -960,6 +958,8 @@ export default function App() {
         <LandingPage
           theme={theme}
           hasToken={Boolean(getToken())}
+          darkBg={darkBg}
+          onDarkBgChange={setDarkBg}
           onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
           onStart={(mode) => { setAuthMode(mode); setShowAuth(true); }}
         />
