@@ -1,4 +1,4 @@
-import type { AuthResponse, BoardDetail, BoardSummary, Priority, User } from './types';
+import type { AuthResponse, BoardDetail, BoardSummary, BoardTemplate, Priority, Stats, User } from './types';
 
 const TOKEN_KEY = 'flowboard-token';
 
@@ -59,11 +59,20 @@ export const api = {
   me(): Promise<User> {
     return request<User>('/auth/me');
   },
+  updateMe(name: string): Promise<User> {
+    return request<User>('/auth/me', { method: 'PATCH', body: JSON.stringify({ name }) });
+  },
+  resetDemo(): Promise<BoardDetail> {
+    return request<BoardDetail>('/auth/me/reset-demo', json({}));
+  },
+  getStats(): Promise<Stats> {
+    return request<Stats>('/stats');
+  },
   listBoards(): Promise<BoardSummary[]> {
     return request<BoardSummary[]>('/boards');
   },
-  createBoard(name: string, description: string): Promise<BoardDetail> {
-    return request<BoardDetail>('/boards', json({ name, description }));
+  createBoard(name: string, description: string, template: BoardTemplate = 'blank'): Promise<BoardDetail> {
+    return request<BoardDetail>('/boards', json({ name, description, template }));
   },
   getBoard(boardId: string): Promise<BoardDetail> {
     return request<BoardDetail>(`/boards/${boardId}`);
@@ -98,6 +107,9 @@ export const api = {
   },
   deleteCard(boardId: string, cardId: string): Promise<BoardDetail> {
     return request<BoardDetail>(`/boards/${boardId}/cards/${cardId}`, { method: 'DELETE' });
+  },
+  duplicateCard(boardId: string, cardId: string): Promise<BoardDetail> {
+    return request<BoardDetail>(`/boards/${boardId}/cards/${cardId}/duplicate`, json({}));
   },
   moveCard(boardId: string, cardId: string, targetColumnId: string, targetIndex: number): Promise<BoardDetail> {
     return request<BoardDetail>(`/boards/${boardId}/cards/${cardId}/move`, json({ targetColumnId, targetIndex }));

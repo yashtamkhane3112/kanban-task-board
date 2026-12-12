@@ -54,3 +54,28 @@ export interface AuthResponse {
   accessToken: string;
   user: User;
 }
+
+export type Accent = 'lime' | 'coral' | 'sky' | 'amber';
+export type BoardTemplate = 'blank' | 'study' | 'project' | 'content';
+export type AppView = 'overview' | 'board' | 'insights' | 'settings';
+
+export interface UpcomingItem {
+  id: string;
+  title: string;
+  dueDate: string;
+  priority: Priority;
+  boardId: string;
+  boardName: string;
+  columnTitle: string;
+}
+
+export interface Stats {
+  totalBoards: number;
+  totalCards: number;
+  doneCount: number;
+  overdueCount: number;
+  byPriority: Record<Priority, number>;
+  byColumn: Array<{ title: string; count: number }>;
+  boards: BoardSummary[];
+  upcoming: UpcomingItem[];
+}

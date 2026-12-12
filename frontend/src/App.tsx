@@ -9,7 +9,11 @@ import {
   useTransform,
 } from 'motion/react';
 import { api, ApiError, getToken, setToken } from './api';
-import type { BoardDetail, BoardSummary, Card, ColumnWithCards, Priority, User } from './types';
+import type { Accent, AppView, BoardDetail, BoardSummary, Card, ColumnWithCards, Priority, Stats, User } from './types';
+import LandingPage from './pages/LandingPage';
+import OverviewPage from './pages/OverviewPage';
+import InsightsPage from './pages/InsightsPage';
+import SettingsPage from './pages/SettingsPage';
 
 const PRIORITIES: Priority[] = ['low', 'medium', 'high', 'urgent'];
 const FILTERS: Array<'all' | Priority> = ['all', ...PRIORITIES];
@@ -26,7 +30,8 @@ function dueInfo(card: Card, columnTitle: string): { label: string; overdue: boo
   if (!card.dueDate) return null;
   const diff = Math.round((new Date(card.dueDate + 'T00:00:00').getTime() - new Date(todayStr() + 'T00:00:00').getTime()) / 86400000);
   const overdue = diff < 0 && !isDoneTitle(columnTitle);
-  const label = diff < 0 ? `${-diff}d overdue` : diff === 0 ? 'Due today' : diff === 1 ? 'Due tomorrow' : `Due ${card.dueDate}`;
+  const pretty = new Date(card.dueDate + 'T00:00:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  const label = diff < 0 ? `${-diff}d overdue` : diff === 0 ? 'Due today' : diff === 1 ? 'Due tomorrow' : `Due ${pretty}`;
   return { label, overdue };
 }
 function initials(name: string) {
@@ -68,8 +73,16 @@ function LogoMark() {
 
 /* ---------------- Login / Register with 3D tilt hero ---------------- */
 
-function LoginScreen({ onAuthed }: { onAuthed: (user: User) => void }) {
-  const [mode, setMode] = useState<'login' | 'register'>('register');
+function LoginScreen({
+  onAuthed,
+  initialMode = 'register',
+  onBack,
+}: {
+  onAuthed: (user: User) => void;
+  initialMode?: 'login' | 'register';
+  onBack?: () => void;
+}) {
+  const [mode, setMode] = useState<'login' | 'register'>(initialMode);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -169,6 +182,9 @@ function LoginScreen({ onAuthed }: { onAuthed: (user: User) => void }) {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ type: 'spring', stiffness: 110, damping: 18 }}
         >
+          {onBack && (
+            <button type="button" className="text-btn" onClick={onBack} style={{ marginBottom: 8 }}>← Back to home</button>
+          )}
           <h2>{mode === 'register' ? 'Create your account' : 'Welcome back'}</h2>
           <p className="sub">
             {mode === 'register'
@@ -234,6 +250,7 @@ function BoardModal({
 }) {
   const [name, setName] = useState(initial?.name || '');
   const [description, setDescription] = useState(initial?.description || '');
+  const [template, setTemplate] = useState<'blank' | 'study' | 'project' | 'content'>('blank');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -241,7 +258,7 @@ function BoardModal({
     ev.preventDefault();
     setError(''); setBusy(true);
     try {
-      const detail = initial ? await api.updateBoard(initial.id, name, description) : await api.createBoard(name, description);
+      const detail = initial ? await api.updateBoard(initial.id, name, description) : await api.createBoard(name, description, template);
       onSaved(detail);
     } catch (err) {
       setError(errorMessage(err));
@@ -267,12 +284,23 @@ function BoardModal({
         onClick={(e) => e.stopPropagation()}
       >
         <h2>{initial ? 'Edit board' : 'Create a board'}</h2>
-        <p className="modal-sub">Every board starts with To Do, In Progress and Done columns. You can add your own after.</p>
+        <p className="modal-sub">{initial ? 'Rename or update the description for this board.' : 'Pick a template — columns and starter cards appear instantly. Everything stays editable.'}</p>
         <form onSubmit={submit}>
           <div className="field">
             <label htmlFor="board-name">Board name</label>
             <input id="board-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Study plan" maxLength={80} autoFocus required />
           </div>
+          {!initial && (
+            <div className="field">
+              <label htmlFor="board-template">Template</label>
+              <select id="board-template" value={template} onChange={(e) => setTemplate(e.target.value as typeof template)}>
+                <option value="blank">Blank — To Do / In Progress / Done</option>
+                <option value="study">Study — Backlog / Studying / Revision / Done + starter cards</option>
+                <option value="project">Project — Backlog / In Progress / Review / Done + starter cards</option>
+                <option value="content">Content — Ideas / Drafting / Editing / Published + starter cards</option>
+              </select>
+            </div>
+          )}
           <div className="field" style={{ marginBottom: 0 }}>
             <label htmlFor="board-desc">Description (optional)</label>
             <textarea id="board-desc" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What is this board for?" maxLength={300} />
@@ -291,13 +319,14 @@ function BoardModal({
 }
 
 function CardModal({
-  detail, card, onClose, onSaved, onDeleted,
+  detail, card, onClose, onSaved, onDeleted, onDuplicated,
 }: {
   detail: BoardDetail;
   card: Card;
   onClose: () => void;
   onSaved: (d: BoardDetail) => void;
   onDeleted: (d: BoardDetail) => void;
+  onDuplicated?: (d: BoardDetail) => void;
 }) {
   const column = detail.columns.find((c) => c.id === card.columnId);
   const [title, setTitle] = useState(card.title);
@@ -320,6 +349,11 @@ function CardModal({
     if (!window.confirm(`Delete card "${card.title}"?`)) return;
     setError(''); setBusy(true);
     try { onDeleted(await api.deleteCard(detail.id, card.id)); }
+    catch (err) { setError(errorMessage(err)); } finally { setBusy(false); }
+  }
+  async function duplicate() {
+    setError(''); setBusy(true);
+    try { (onDuplicated || onSaved)(await api.duplicateCard(detail.id, card.id)); }
     catch (err) { setError(errorMessage(err)); } finally { setBusy(false); }
   }
 
@@ -361,6 +395,7 @@ function CardModal({
           {error && <div className="form-error" role="alert" style={{ marginTop: 14 }}>{error}</div>}
           <div className="modal-actions">
             <button type="button" className="btn btn-danger" onClick={remove} disabled={busy}>Delete card</button>
+            <button type="button" className="btn btn-ghost" onClick={duplicate} disabled={busy}>Duplicate</button>
             <span className="spacer" />
             <button type="button" className="btn btn-ghost" onClick={onClose}>Cancel</button>
             <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save card'}</button>
@@ -528,6 +563,17 @@ function ColumnView(props: ColumnProps) {
 
 export default function App() {
   const [theme, setTheme] = useState<string>(() => localStorage.getItem('flowboard-theme') || (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  const [accent, setAccent] = useState<Accent>(() => {
+    const saved = localStorage.getItem('flowboard-accent');
+    return saved === 'coral' || saved === 'sky' || saved === 'amber' ? saved : 'lime';
+  });
+  const [view, setView] = useState<AppView>(() => {
+    const saved = localStorage.getItem('flowboard-view');
+    return saved === 'board' || saved === 'insights' || saved === 'settings' ? saved : 'overview';
+  });
+  const [showAuth, setShowAuth] = useState(false);
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('register');
+  const [serverStats, setServerStats] = useState<Stats | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [booting, setBooting] = useState<boolean>(() => Boolean(getToken()));
   const [boards, setBoards] = useState<BoardSummary[]>([]);
@@ -547,6 +593,15 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem('flowboard-theme', theme);
   }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.dataset.accent = accent;
+    localStorage.setItem('flowboard-accent', accent);
+  }, [accent]);
+
+  useEffect(() => {
+    localStorage.setItem('flowboard-view', view);
+  }, [view]);
 
   function showToast(message: string, type: 'ok' | 'error' = 'ok') {
     window.clearTimeout(toastTimer.current);
@@ -577,10 +632,19 @@ export default function App() {
     return list;
   };
 
+  const refreshStats = async () => {
+    try { setServerStats(await api.getStats()); } catch { /* board errors surface via their own handlers */ }
+  };
+
   useEffect(() => {
-    if (user) { loadBoards().catch(handleError); }
+    if (user) { loadBoards().then(() => refreshStats()).catch(handleError); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
+
+  useEffect(() => {
+    if (user && (view === 'overview' || view === 'insights')) { void refreshStats(); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view]);
 
   useEffect(() => {
     if (!user || !selectedId) { setDetail(null); return; }
@@ -598,6 +662,7 @@ export default function App() {
     setToken(null);
     localStorage.removeItem('flowboard-board-id');
     setUser(null); setBoards([]); setDetail(null); setSelectedId(null);
+    setServerStats(null); setView('overview'); setShowAuth(false);
   }
 
   const filterActive = search.trim() !== '' || priorityFilter !== 'all';
@@ -614,7 +679,7 @@ export default function App() {
     }));
   }, [detail, search, priorityFilter]);
 
-  const stats = useMemo(() => {
+  const boardStats = useMemo(() => {
     if (!detail) return { total: 0, done: 0, overdue: 0 };
     let total = 0; let done = 0; let overdue = 0;
     for (const col of detail.columns) {
@@ -630,6 +695,7 @@ export default function App() {
   function applyDetail(next: BoardDetail) {
     setDetail(next);
     loadBoards(next.id).catch(() => undefined);
+    void refreshStats();
   }
 
   async function moveCardAndApply(card: Card, targetColumnId: string, targetIndex: number) {
@@ -671,7 +737,25 @@ export default function App() {
       </div>
     );
   }
-  if (!user) return <LoginScreen onAuthed={setUser} />;
+  if (!user) {
+    if (!showAuth) {
+      return (
+        <LandingPage
+          theme={theme}
+          hasToken={Boolean(getToken())}
+          onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+          onStart={(mode) => { setAuthMode(mode); setShowAuth(true); }}
+        />
+      );
+    }
+    return (
+      <LoginScreen
+        initialMode={authMode}
+        onBack={() => setShowAuth(false)}
+        onAuthed={(u) => { setUser(u); setShowAuth(false); setView('overview'); }}
+      />
+    );
+  }
 
   return (
     <MotionConfig reducedMotion="user">
@@ -685,6 +769,22 @@ export default function App() {
             </div>
           </div>
           <button type="button" className="btn btn-primary" onClick={() => setBoardModal('create')}>+ New board</button>
+          <nav className="side-nav" aria-label="Main pages">
+            {([['overview', 'Overview'], ['board', 'Board'], ['insights', 'Insights'], ['settings', 'Settings']] as Array<[AppView, string]>).map(([v, label]) => (
+              <button
+                key={v} type="button"
+                className={`nav-item${view === v ? ' active' : ''}`}
+                onClick={() => setView(v)}
+                aria-current={view === v ? 'page' : undefined}
+              >
+                {view === v && (
+                  <motion.span layoutId="side-nav-pill" className="nav-pill" transition={{ type: 'spring', stiffness: 320, damping: 28 }} />
+                )}
+                <span className="nav-dot" aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            ))}
+          </nav>
           <div className="board-list" aria-label="Your boards">
             <div className="board-list-label">Your boards</div>
             {boards.length === 0 && <p className="filter-note" style={{ padding: '0 6px' }}>No boards yet.</p>}
@@ -692,7 +792,7 @@ export default function App() {
               <motion.button
                 key={b.id} type="button"
                 className={`board-item${b.id === selectedId ? ' active' : ''}`}
-                onClick={() => setSelectedId(b.id)}
+                onClick={() => { setSelectedId(b.id); setView('board'); }}
                 initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.05, type: 'spring', stiffness: 180, damping: 22 }}
                 whileHover={{ x: 4 }} whileTap={{ scale: 0.98 }}
                 aria-current={b.id === selectedId ? 'true' : undefined}
@@ -721,13 +821,44 @@ export default function App() {
 
         <main className="main">
           <div className="mobile-boards">
-            <select className="mobile-select" value={selectedId || ''} onChange={(e) => setSelectedId(e.target.value || null)} aria-label="Choose board">
+            <select className="mobile-select" value={selectedId || ''} onChange={(e) => { setSelectedId(e.target.value || null); setView('board'); }} aria-label="Choose board">
               {boards.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
             <button type="button" className="btn btn-primary btn-small" onClick={() => setBoardModal('create')}>+ New</button>
           </div>
 
-          {!selectedId || boards.length === 0 ? (
+          {view === 'overview' ? (
+            <OverviewPage
+              user={user}
+              boards={boards}
+              stats={serverStats}
+              onOpenBoard={(id) => { setSelectedId(id); setView('board'); }}
+              onNewBoard={() => setBoardModal('create')}
+            />
+          ) : view === 'insights' ? (
+            <InsightsPage
+              stats={serverStats}
+              onOpenBoard={(id) => { setSelectedId(id); setView('board'); }}
+            />
+          ) : view === 'settings' ? (
+            <SettingsPage
+              user={user}
+              theme={theme}
+              accent={accent}
+              onThemeChange={setTheme}
+              onAccentChange={setAccent}
+              onNameSaved={(u) => setUser(u)}
+              onResetDone={(d) => {
+                setDetail(d);
+                setSelectedId(d.id);
+                loadBoards(d.id).catch(() => undefined);
+                void refreshStats();
+                setView('overview');
+              }}
+              onLogout={logout}
+              notify={(msg, type) => showToast(msg, type)}
+            />
+          ) : !selectedId || boards.length === 0 ? (
             <div className="empty-state">
               <LogoMark />
               <h2>No board selected</h2>
@@ -747,19 +878,34 @@ export default function App() {
                   <p>{detail.description || 'No description yet — use Edit board to add one.'}</p>
                 </div>
                 <div className="board-actions">
+                  <button
+                    type="button" className="btn btn-ghost"
+                    onClick={() => {
+                      const blob = new Blob([JSON.stringify(detail, null, 2)], { type: 'application/json' });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = `${detail.name.replace(/[^\w-]+/g, '-').toLowerCase() || 'board'}.json`;
+                      a.click();
+                      URL.revokeObjectURL(url);
+                      showToast('Board exported as JSON');
+                    }}
+                  >
+                    Export JSON
+                  </button>
                   <button type="button" className="btn btn-ghost" onClick={() => setBoardModal('edit')}>Edit board</button>
                 </div>
               </div>
 
               <div className="stats-row" aria-label="Board statistics">
                 <motion.span className="stat-chip" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.05, type: 'spring', stiffness: 220, damping: 18 }}>
-                  <span className="dot" /><span className="stat-value">{stats.total}</span><span className="stat-label">cards</span>
+                  <span className="dot" /><span className="stat-value">{boardStats.total}</span><span className="stat-label">cards</span>
                 </motion.span>
                 <motion.span className="stat-chip stat-done" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.12, type: 'spring', stiffness: 220, damping: 18 }}>
-                  <span className="dot" /><span className="stat-value">{stats.done}</span><span className="stat-label">done</span>
+                  <span className="dot" /><span className="stat-value">{boardStats.done}</span><span className="stat-label">done</span>
                 </motion.span>
                 <motion.span className="stat-chip stat-overdue" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.19, type: 'spring', stiffness: 220, damping: 18 }}>
-                  <span className="dot" /><span className="stat-value">{stats.overdue}</span><span className="stat-label">overdue</span>
+                  <span className="dot" /><span className="stat-value">{boardStats.overdue}</span><span className="stat-label">overdue</span>
                 </motion.span>
               </div>
 
@@ -876,6 +1022,7 @@ export default function App() {
             onClose={() => setEditingCard(null)}
             onSaved={(saved) => { setEditingCard(null); applyDetail(saved); showToast('Card saved'); }}
             onDeleted={(saved) => { setEditingCard(null); applyDetail(saved); showToast('Card deleted'); }}
+            onDuplicated={(saved) => { setEditingCard(null); applyDetail(saved); showToast('Card duplicated'); }}
           />
         )}
       </AnimatePresence>
