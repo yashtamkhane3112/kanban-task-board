@@ -75,6 +75,14 @@ export interface AuthResponse {
 }
 
 export type Accent = 'mint' | 'coral' | 'sky' | 'amber';
+export type DarkBg = 'midnight' | 'charcoal' | 'black' | 'forest' | 'teal';
+export const DARK_BGS: Array<{ key: DarkBg; label: string; hex: string }> = [
+  { key: 'midnight', label: 'Midnight Ink', hex: '#0B1220' },
+  { key: 'charcoal', label: 'Warm Charcoal', hex: '#171512' },
+  { key: 'black', label: 'True Black', hex: '#050505' },
+  { key: 'forest', label: 'Deep Forest', hex: '#0B1F16' },
+  { key: 'teal', label: 'Lighter Teal', hex: '#0E2E3B' },
+];
 export type BoardTemplate = 'blank' | 'study' | 'project' | 'content';
 export type AppView = 'overview' | 'board' | 'insights' | 'settings';
 

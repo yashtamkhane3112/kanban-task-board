@@ -34,14 +34,15 @@
 
 html[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #06202b;
-  --bg-2: #08303e;
-  --panel: #0c2e3b;
-  --panel-2: #103a4b;
-  --panel-3: #16485e;
-  --ink: #eafbf4;
-  --muted: #9fc2bc;
-  --line: #1e4a5a;
+  /* default dark mood = Deep Forest (#4) */
+  --bg: #0b1f16;
+  --bg-2: #0e2a1d;
+  --panel: #122b20;
+  --panel-2: #173829;
+  --panel-3: #1e4634;
+  --ink: #eafbf2;
+  --muted: #9fc7b0;
+  --line: #24503a;
   --accent: #2effc0;
   --accent-ink: #06231b;
   --primary: #2effc0;
@@ -53,6 +54,28 @@ html[data-theme='dark'] {
   --p-medium: #f2c14e;
   --p-high: #ff9a75;
   --p-urgent: #ff7a9c;
+}
+
+/* Dark background moods (Settings picker) — only affect dark mode surfaces. */
+html[data-theme='dark'][data-darkbg='midnight'] {
+  --bg: #0b1220; --bg-2: #0e1626; --panel: #111a2e; --panel-2: #16233b; --panel-3: #1d2d4d;
+  --ink: #eaf2ff; --muted: #9fb0c9; --line: #263856;
+}
+html[data-theme='dark'][data-darkbg='charcoal'] {
+  --bg: #171512; --bg-2: #201b16; --panel: #26211b; --panel-2: #2f2921; --panel-3: #3d352a;
+  --ink: #f5efe6; --muted: #b8ab98; --line: #453b2e;
+}
+html[data-theme='dark'][data-darkbg='black'] {
+  --bg: #050505; --bg-2: #0a0a0a; --panel: #101010; --panel-2: #161616; --panel-3: #1e1e1e;
+  --ink: #f2f2f2; --muted: #a3a3a3; --line: #262626;
+}
+html[data-theme='dark'][data-darkbg='forest'] {
+  --bg: #0b1f16; --bg-2: #0e2a1d; --panel: #122b20; --panel-2: #173829; --panel-3: #1e4634;
+  --ink: #eafbf2; --muted: #9fc7b0; --line: #24503a;
+}
+html[data-theme='dark'][data-darkbg='teal'] {
+  --bg: #0e2e3b; --bg-2: #123a4a; --panel: #164154; --panel-2: #1b4e66; --panel-3: #22607c;
+  --ink: #eafbf4; --muted: #a8d3de; --line: #2a6b84;
 }
 
 * { box-sizing: border-box; }
