@@ -649,7 +649,7 @@ function ColumnView(props: ColumnProps) {
               );
             })}
             {provided.placeholder}
-            {column.cards.length === 0 && <p className="filter-note" style={{ textAlign: 'center', padding: '6px 0' }}>No cards here</p>}
+            {column.cards.length === 0 && <p className="filter-note" style={{ textAlign: 'center', padding: '6px 0' }}>No cards here. Suspiciously quiet.</p>}
           </div>
         )}
       </Droppable>
@@ -658,7 +658,7 @@ function ColumnView(props: ColumnProps) {
         {composing ? (
           <div className="composer">
             <textarea
-              className="composer-input" rows={2} value={draft} autoFocus placeholder="Card title…"
+              className="composer-input" rows={2} value={draft} autoFocus placeholder="Card title… (small is beautiful)"
               aria-label={`New card title in ${column.title}`}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void submitQuickAdd(); } if (e.key === 'Escape') setComposing(false); }}
@@ -722,7 +722,7 @@ function PublicBoardView({ detail, onBack }: { detail: BoardDetail; onBack: () =
                   </article>
                 );
               })}
-              {col.cards.length === 0 && <p className="filter-note" style={{ textAlign: 'center' }}>No cards here</p>}
+              {col.cards.length === 0 && <p className="filter-note" style={{ textAlign: 'center' }}>No cards here. Suspiciously quiet.</p>}
             </div>
           </section>
         ))}
@@ -942,7 +942,7 @@ export default function App() {
       const next = await api.createColumn(detail.id, newColumnTitle.trim());
       setNewColumnTitle(''); setAddingColumn(false);
       applyDetail(next);
-      showToast('Column added');
+      showToast('Column added. Fancy.');
     } catch (err) { handleError(err); }
   }
 
@@ -1119,6 +1119,9 @@ export default function App() {
                 <div className="board-title-block">
                   <h1>{detail.name}</h1>
                   <p>{detail.description || 'No description yet — use Edit board to add one.'}</p>
+                  {boardStats.total > 0 && boardStats.done === boardStats.total && (
+                    <span className="hand-note" style={{ marginTop: 6 }}>everything done?? screenshot this moment.</span>
+                  )}
                 </div>
                 <div className="board-actions">
                   <button
@@ -1291,7 +1294,7 @@ export default function App() {
                           onEditCard={(card) => setEditingCard(card)}
                           onDeleteCard={async (card) => {
                             if (!window.confirm(`Delete card "${card.title}"?`)) return;
-                            try { applyDetail(await api.deleteCard(detail.id, card.id)); showToast('Card deleted'); }
+                            try { applyDetail(await api.deleteCard(detail.id, card.id)); showToast('Deleted. Gone forever. Dramatic.'); }
                             catch (err) { handleError(err); }
                           }}
                           onMoveCard={(card, targetColumnId, targetIndex) => { void moveCardAndApply(card, targetColumnId, targetIndex); }}
@@ -1370,8 +1373,8 @@ export default function App() {
             onDetailChange={(d) => applyDetail(d)}
             onClose={() => setEditingCard(null)}
             onSaved={(saved) => { setEditingCard(null); applyDetail(saved); showToast('Saved — looking sharp'); }}
-            onDeleted={(saved) => { setEditingCard(null); applyDetail(saved); showToast('Card deleted'); }}
-            onDuplicated={(saved) => { setEditingCard(null); applyDetail(saved); showToast('Card duplicated'); }}
+            onDeleted={(saved) => { setEditingCard(null); applyDetail(saved); showToast('Deleted. Gone forever. Dramatic.'); }}
+            onDuplicated={(saved) => { setEditingCard(null); applyDetail(saved); showToast('Duplicated. Twinsies.'); }}
           />
         )}
       </AnimatePresence>

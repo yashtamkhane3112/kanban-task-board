@@ -172,7 +172,7 @@ export default function OverviewPage({
       </div>
       <div className="panel due-panel">
         {upcoming.length === 0 ? (
-          <p className="filter-note" style={{ margin: 0 }}>Nothing dated coming up. Add due dates to cards and they will gather here.</p>
+          <p className="filter-note" style={{ margin: 0 }}>Nothing dated coming up. Quiet. Too quiet. Add due dates and they will gather here.</p>
         ) : (
           upcoming.slice(0, 5).map((u) => (
             <button key={u.id} type="button" className="due-row" onClick={() => onOpenBoard(u.boardId)}>

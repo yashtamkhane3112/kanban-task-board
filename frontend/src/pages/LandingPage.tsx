@@ -8,7 +8,7 @@ const FEATURES = [
   { title: 'Priority that pops', body: 'Low to urgent colour-coded badges, due dates and overdue warnings you cannot miss.', visual: 'priority' },
   { title: 'Stats that sing', body: 'Overview and Insights turn your boards into progress bars, priority mixes and what is due next.', visual: 'bars' },
   { title: 'Yours, privately', body: 'Register an account and every board stays yours. Other users get a friendly 404, never a peek.', visual: 'lock' },
-  { title: 'Templates in one click', body: 'Blank, Study, Project or Content pipelines — pick a shape and start filling it.', visual: 'templates' },
+  { title: 'Templates in one click', body: 'Blank, Study, Project, Content or Sprint pipelines — pick a shape. Estimation sold separately.', visual: 'templates' },
   { title: 'Make it yours', body: 'Dark mode plus switchable accent colours — mint pop, pink punch, teal or amber.', visual: 'palette' },
 ] as const;
 
@@ -67,7 +67,7 @@ function FeatureVisual({ kind }: { kind: string }) {
   if (kind === 'templates') {
     return (
       <div className="bento-demo">
-        <span className="mini-pill">Blank</span><span className="mini-pill">Study</span><span className="mini-pill">Project</span><span className="mini-pill">Content</span>
+        <span className="mini-pill">Blank</span><span className="mini-pill">Study</span><span className="mini-pill">Project</span><span className="mini-pill">Content</span><span className="mini-pill">Sprint</span>
       </div>
     );
   }
@@ -237,7 +237,7 @@ export default function LandingPage({
           <div className="marquee-track">
             {[0, 1].map((copy) => (
               <span key={copy}>
-                Drag&nbsp;·&nbsp;Drop&nbsp;·&nbsp;Done&nbsp;·&nbsp;FlowBoard&nbsp;·&nbsp;Due dates&nbsp;·&nbsp;Priorities&nbsp;·&nbsp;Dark mode&nbsp;·&nbsp;
+                Drag&nbsp;·&nbsp;Drop&nbsp;·&nbsp;Done&nbsp;·&nbsp;FlowBoard&nbsp;·&nbsp;Standup at 10&nbsp;·&nbsp;Points don&rsquo;t matter&nbsp;·&nbsp;Spike approved&nbsp;·&nbsp;Dark mode&nbsp;·&nbsp;
               </span>
             ))}
           </div>
