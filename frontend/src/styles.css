@@ -243,7 +243,9 @@ input, select, textarea { font: inherit; color: var(--ink); }
 .card-inner.priority-high { border-left-color: var(--p-high); }
 .card-inner.priority-urgent { border-left-color: var(--p-urgent); }
 .card-top { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; flex-wrap: wrap; }
-.badge { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; transform: rotate(-1deg); display: inline-block; }
+.badge { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; transform: rotate(-1deg); display: inline-block; border: none; }
+button.badge:hover { transform: rotate(-1deg) scale(1.1); }
+button.badge:active { transform: rotate(-1deg) scale(0.96); }
 .badge.priority-low { background: color-mix(in srgb, var(--p-low) 20%, transparent); color: var(--p-low); }
 .badge.priority-medium { background: color-mix(in srgb, var(--p-medium) 20%, transparent); color: var(--p-medium); }
 .badge.priority-high { background: color-mix(in srgb, var(--p-high) 20%, transparent); color: var(--p-high); }

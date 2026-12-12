@@ -501,6 +501,7 @@ interface ColumnProps {
   onDeleteCard: (card: Card) => void;
   onMoveCard: (card: Card, targetColumnId: string, targetIndex: number) => void;
   onSort: (column: ColumnWithCards, by: 'dueDate' | 'priority') => void;
+  onCyclePriority: (card: Card) => void;
   commentCounts: Record<string, number>;
 }
 
@@ -583,7 +584,15 @@ function ColumnView(props: ColumnProps) {
                         whileHover={{ y: -4, rotate: -0.4, rotateX: 3, rotateY: -2 }}
                       >
                         <div className="card-top">
-                          <span className={`badge priority-${card.priority}`}>{card.priority}</span>
+                          <button
+                            type="button"
+                            className={`badge priority-${card.priority}`}
+                            title="Click to cycle priority"
+                            aria-label={`Cycle priority for ${card.title} (currently ${card.priority})`}
+                            onClick={() => props.onCyclePriority(card)}
+                          >
+                            {card.priority}
+                          </button>
                           {due && <span className={`due-chip${due.overdue ? ' overdue' : ''}`}>{due.label}</span>}
                           {(props.commentCounts[card.id] || 0) > 0 && <span className="due-chip">{props.commentCounts[card.id]} comments</span>}
                         </div>
@@ -1261,6 +1270,15 @@ export default function App() {
                             catch (err) { handleError(err); }
                           }}
                           commentCounts={commentCounts}
+                          onCyclePriority={async (card) => {
+                            const next = PRIORITIES[(PRIORITIES.indexOf(card.priority) + 1) % PRIORITIES.length];
+                            try {
+                              applyDetail(await api.updateCard(detail.id, card.id, {
+                                title: card.title, description: card.description, priority: next,
+                                dueDate: card.dueDate, labels: card.labels || [], columnId: card.columnId,
+                              }));
+                            } catch (err) { handleError(err); }
+                          }}
                         />
                       );
                     })}
