@@ -1169,6 +1169,7 @@ export default function App() {
                   >
                     Export JSON
                   </button>
+                  <button type="button" className="btn btn-ghost" onClick={() => window.print()}>Print board</button>
                   <button type="button" className="btn btn-ghost" onClick={() => setBoardModal('edit')}>Edit board</button>
                 </div>
               </div>
