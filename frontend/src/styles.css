@@ -700,6 +700,13 @@ html[data-theme='dark'][data-accent='amber'] { --accent: #f7c948; --accent-ink: 
   touch-action: pan-y; overflow: hidden;
 }
 .blob-fallback { min-height: 220px; display: flex; align-items: center; justify-content: center; }
+.login-card { position: relative; }
+.cat-sticker { display: block; width: 100%; height: auto; filter: drop-shadow(0 8px 12px rgba(12,36,50,.28)); }
+.cat-peek { animation: cat-bob 3.4s ease-in-out infinite; }
+@keyframes cat-bob { 0%,100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-6px) rotate(-2deg); } }
+.cat-on-card { position: absolute; top: -46px; right: 14px; width: 82px; pointer-events: none; z-index: 3; }
+.cat-on-hero { position: absolute; top: -34px; left: -14px; width: 92px; z-index: 5; pointer-events: none; }
+.hero-visual { position: relative; }
 
 @media print {
   .sidebar, .mobile-boards, .board-actions, .toolbar, .stats-row, .add-column, .column-foot, .col-actions, .card-foot, .toast-wrap { display: none !important; }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import TiltCard from '../components/TiltCard';
 import { api } from '../api';
+import CatSticker from '../components/CatSticker';
 import type { BoardSummary, SearchResults, Stats, User } from '../types';
 
 function todayLocalStr(): string {
@@ -136,7 +137,8 @@ export default function OverviewPage({
       </div>
       {boards.length === 0 ? (
         <div className="empty-state">
-          <h2>No boards yet</h2>
+          <div style={{ width: 92, margin: '0 auto' }} aria-hidden="true"><CatSticker /></div>
+          <h2>No boards yet. The void stares back.</h2>
           <p>Create one from a template, or start blank and shape the columns yourself.</p>
           <button type="button" className="btn btn-primary" onClick={onNewBoard}>Create your first board</button>
         </div>

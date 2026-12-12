@@ -14,6 +14,7 @@ import LandingPage from './pages/LandingPage';
 import OverviewPage from './pages/OverviewPage';
 import InsightsPage from './pages/InsightsPage';
 import SettingsPage from './pages/SettingsPage';
+import CatSticker from './components/CatSticker';
 
 const PRIORITIES: Priority[] = ['low', 'medium', 'high', 'urgent'];
 const FILTERS: Array<'all' | Priority> = ['all', ...PRIORITIES];
@@ -191,6 +192,7 @@ function LoginScreen({
           animate={{ opacity: 1, y: 0, scale: 1 }}
           transition={{ type: 'spring', stiffness: 110, damping: 18 }}
         >
+          <div className="cat-on-card cat-peek" aria-hidden="true"><CatSticker /></div>
           {onBack && (
             <button type="button" className="text-btn" onClick={onBack} style={{ marginBottom: 8 }}>← Back to home</button>
           )}

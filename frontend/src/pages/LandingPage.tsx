@@ -2,6 +2,7 @@ import { lazy, Suspense, useRef } from 'react';
 import { motion, useScroll, useSpring, useTransform } from 'motion/react';
 import TiltCard from '../components/TiltCard';
 import { DARK_BGS, type DarkBg } from '../types';
+import CatSticker from '../components/CatSticker';
 
 const FEATURES = [
   { title: 'Drag, drop, done', body: 'Cards glide between columns with spring physics — and every card also has move buttons, so dragging is never the only way.', visual: 'drag' },
@@ -205,7 +206,8 @@ export default function LandingPage({
               </div>
             </motion.div>
 
-            <motion.div style={{ y: heroParallax, rotateX: heroRotateX, rotateY: heroRotateY, transformPerspective: 1100 }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15, duration: 0.4 }}>
+            <motion.div className="hero-visual" style={{ y: heroParallax, rotateX: heroRotateX, rotateY: heroRotateY, transformPerspective: 1100 }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.15, duration: 0.4 }}>
+              <div className="cat-on-hero cat-peek" aria-hidden="true"><CatSticker /></div>
               <TiltCard maxTilt={9} className="landing-tilt">
                 <div className="float-chip a">Due today</div>
                 <div className="float-chip b">Flow state: on</div>
