@@ -110,19 +110,63 @@ function makeCard(boardId, columnId, { title, description = '', priority = 'medi
   cards.push(card);
   return card;
 }
-function createBoard(ownerId, { name, description = '', sample = false }) {
+const TEMPLATES = {
+  blank: { columns: ['To Do', 'In Progress', 'Done'], cards: [] },
+  'getting-started': {
+    columns: ['To Do', 'In Progress', 'Done'],
+    cards: [
+      [0, 'Try dragging this card', 'Drag me to another column, or use the move buttons on the card.', 'high', 0],
+      [0, 'Create a new board', 'Use the New Board button in the sidebar. Each board gets three fresh columns.', 'medium', 1],
+      [0, 'Write down a small task', 'Press Add card at the bottom of any column.', 'low', null],
+      [1, 'Edit a card to see all fields', 'Title, description, priority, due date and column can all be changed.', 'medium', 2],
+      [1, 'Rename or delete a column', 'Column headers have rename and delete controls. Non-empty columns cannot be deleted.', 'low', null],
+      [2, 'Register your account', 'Done — you are now logged in and this sample board is yours.', 'low', -1],
+    ],
+  },
+  study: {
+    columns: ['Backlog', 'Studying', 'Revision', 'Done'],
+    cards: [
+      [0, 'Plan chapter notes', 'List the topics for this week before starting.', 'high', 1],
+      [0, 'Make flashcards', 'One concept per card. Keep them short.', 'medium', 3],
+      [1, 'Active recall session', 'Close the book and write what you remember.', 'high', 0],
+      [2, 'Revise weak topics', 'Revisit anything marked wrong in practice.', 'medium', 2],
+      [3, 'Syllabus skimmed', 'Initial overview done — details come later.', 'low', -1],
+    ],
+  },
+  project: {
+    columns: ['Backlog', 'In Progress', 'Review', 'Done'],
+    cards: [
+      [0, 'Define the goal in one line', 'If it cannot be said simply, it is not scoped yet.', 'high', 2],
+      [0, 'List the first milestones', 'Three milestones max for v1.', 'medium', null],
+      [1, 'Build the smallest version', 'End-to-end thinner than you think.', 'urgent', 0],
+      [2, 'Ask for feedback', 'Show it to one real user before polishing.', 'high', 1],
+      [3, 'Repo and README ready', 'Setup steps work from a clean clone.', 'low', -2],
+    ],
+  },
+  content: {
+    columns: ['Ideas', 'Drafting', 'Editing', 'Published'],
+    cards: [
+      [0, 'Hook-first outline', 'Write the opening before the body.', 'medium', 2],
+      [1, 'Draft v1 — messy is fine', 'Get it out of your head first.', 'high', 0],
+      [2, 'Cut 20 percent', 'Delete every sentence that does not earn its place.', 'medium', 1],
+      [3, 'Ship and share', 'Publish, then share it in one place.', 'low', -1],
+    ],
+  },
+};
+const TEMPLATE_KEYS = Object.keys(TEMPLATES);
+
+function createBoard(ownerId, { name, description = '', sample = false, template = 'blank' }) {
+  const key = sample ? 'getting-started' : (TEMPLATES[template] ? template : 'blank');
+  const tpl = TEMPLATES[key];
   const board = { id: uid(), ownerId, name, description, createdAt: now(), updatedAt: now() };
   boards.push(board);
-  const todo = makeColumn(board.id, 'To Do', 1024);
-  const doing = makeColumn(board.id, 'In Progress', 2048);
-  const done = makeColumn(board.id, 'Done', 3072);
-  if (sample) {
-    makeCard(board.id, todo.id, { title: 'Try dragging this card', description: 'Drag me to another column, or use the move buttons on the card.', priority: 'high', dueDate: datePlus(0) }, 1024);
-    makeCard(board.id, todo.id, { title: 'Create a new board', description: 'Use the New Board button in the sidebar. Each board gets three fresh columns.', priority: 'medium', dueDate: datePlus(1) }, 2048);
-    makeCard(board.id, todo.id, { title: 'Write down a small task', description: 'Press Add card at the bottom of any column.', priority: 'low', dueDate: null }, 3072);
-    makeCard(board.id, doing.id, { title: 'Edit a card to see all fields', description: 'Title, description, priority, due date and column can all be changed.', priority: 'medium', dueDate: datePlus(2) }, 1024);
-    makeCard(board.id, doing.id, { title: 'Rename or delete a column', description: 'Column headers have rename and delete controls. Non-empty columns cannot be deleted.', priority: 'low', dueDate: null }, 2048);
-    makeCard(board.id, done.id, { title: 'Register your account', description: 'Done — you are now logged in and this sample board is yours.', priority: 'low', dueDate: datePlus(-1) }, 1024);
+  const cols = tpl.columns.map((title, i) => makeColumn(board.id, title, (i + 1) * 1024));
+  const perColumnCount = new Map();
+  for (const [colIdx, title, desc, priority, dueOffset] of tpl.cards) {
+    const col = cols[colIdx];
+    const n = (perColumnCount.get(col.id) || 0) + 1;
+    perColumnCount.set(col.id, n);
+    makeCard(board.id, col.id, { title, description: desc, priority, dueDate: dueOffset === null ? null : datePlus(dueOffset) }, n * 1024);
   }
   return board;
 }
@@ -193,6 +237,58 @@ app.post('/api/auth/login', asyncHandler(async (req, res) => {
 
 app.get('/api/auth/me', authenticate, (req, res) => ok(res, publicUser(req.user)));
 
+app.patch('/api/auth/me', authenticate, asyncHandler(async (req, res) => {
+  if (req.body?.name !== undefined) req.user.name = cleanString(req.body.name, 'name', { min: 2, max: 60, required: true });
+  ok(res, publicUser(req.user));
+}));
+
+app.post('/api/auth/me/reset-demo', authenticate, (req, res) => {
+  const myBoardIds = new Set(boards.filter((b) => b.ownerId === req.user.id).map((b) => b.id));
+  for (let i = boards.length - 1; i >= 0; i--) if (boards[i].ownerId === req.user.id) boards.splice(i, 1);
+  for (let i = columns.length - 1; i >= 0; i--) if (myBoardIds.has(columns[i].boardId)) columns.splice(i, 1);
+  for (let i = cards.length - 1; i >= 0; i--) if (myBoardIds.has(cards[i].boardId)) cards.splice(i, 1);
+  const board = createBoard(req.user.id, { name: 'Getting Started', description: 'A sample board so you can see how everything works.', sample: true });
+  ok(res, boardDetail(board));
+});
+
+// ---------- stats (own data only) ----------
+app.get('/api/stats', authenticate, (req, res) => {
+  const myBoards = boards.filter((b) => b.ownerId === req.user.id);
+  const boardIds = new Set(myBoards.map((b) => b.id));
+  const myColumns = columns.filter((c) => boardIds.has(c.boardId));
+  const colById = new Map(myColumns.map((c) => [c.id, c]));
+  const myCards = cards.filter((c) => boardIds.has(c.boardId));
+  const today = new Date().toISOString().slice(0, 10);
+  const byPriority = { low: 0, medium: 0, high: 0, urgent: 0 };
+  const byColumnMap = new Map();
+  const upcoming = [];
+  let done = 0; let overdue = 0;
+  for (const card of myCards) {
+    byPriority[card.priority] = (byPriority[card.priority] || 0) + 1;
+    const col = colById.get(card.columnId);
+    if (col) byColumnMap.set(col.title, (byColumnMap.get(col.title) || 0) + 1);
+    const isDone = col?.title.toLowerCase() === 'done';
+    if (isDone) done += 1;
+    else if (card.dueDate && card.dueDate < today) overdue += 1;
+    if (card.dueDate && !isDone) {
+      const board = myBoards.find((b) => b.id === card.boardId);
+      upcoming.push({ id: card.id, title: card.title, dueDate: card.dueDate, priority: card.priority, boardId: card.boardId, boardName: board?.name || '', columnTitle: col?.title || '' });
+    }
+  }
+  const rank = { urgent: 0, high: 1, medium: 2, low: 3 };
+  upcoming.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || (rank[a.priority] ?? 9) - (rank[b.priority] ?? 9));
+  ok(res, {
+    totalBoards: myBoards.length,
+    totalCards: myCards.length,
+    doneCount: done,
+    overdueCount: overdue,
+    byPriority,
+    byColumn: [...byColumnMap.entries()].map(([title, count]) => ({ title, count })).sort((a, b) => b.count - a.count),
+    boards: myBoards.map(boardSummary),
+    upcoming: upcoming.slice(0, 8),
+  });
+});
+
 // ---------- boards ----------
 app.get('/api/boards', authenticate, (req, res) => {
   const mine = boards.filter((b) => b.ownerId === req.user.id).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
@@ -202,7 +298,9 @@ app.get('/api/boards', authenticate, (req, res) => {
 app.post('/api/boards', authenticate, asyncHandler(async (req, res) => {
   const name = cleanString(req.body?.name, 'name', { min: 1, max: 80, required: true });
   const description = cleanString(req.body?.description, 'description', { max: 300 });
-  const board = createBoard(req.user.id, { name, description });
+  const template = req.body?.template === undefined || req.body?.template === '' ? 'blank' : req.body.template;
+  if (!TEMPLATE_KEYS.includes(template) || template === 'getting-started') fail(400, 'VALIDATION_FAILED', `template must be one of: blank, study, project, content`);
+  const board = createBoard(req.user.id, { name, description, template });
   ok(res, boardDetail(board), 201);
 }));
 
@@ -313,6 +411,23 @@ app.delete('/api/boards/:boardId/cards/:cardId', authenticate, (req, res) => {
   touchBoard(board);
   ok(res, boardDetail(board));
 });
+
+app.post('/api/boards/:boardId/cards/:cardId/duplicate', authenticate, asyncHandler(async (req, res) => {
+  const board = findOwnBoard(req, req.params.boardId);
+  const source = findCard(board.id, req.params.cardId);
+  const copy = makeCard(board.id, source.columnId, {
+    title: `${source.title} (copy)`.slice(0, 160),
+    description: source.description,
+    priority: source.priority,
+    dueDate: source.dueDate,
+  }, source.position);
+  const ordered = cards.filter((c) => c.columnId === source.columnId && c.id !== copy.id).sort(byPosition);
+  const at = ordered.findIndex((c) => c.id === source.id);
+  ordered.splice(at + 1, 0, copy);
+  ordered.forEach((c, i) => { c.position = (i + 1) * 1024; });
+  touchBoard(board);
+  ok(res, boardDetail(board), 201);
+}));
 
 app.post('/api/boards/:boardId/cards/:cardId/move', authenticate, asyncHandler(async (req, res) => {
   const board = findOwnBoard(req, req.params.boardId);
