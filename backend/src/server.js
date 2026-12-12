@@ -435,6 +435,7 @@ app.get('/api/search', authenticate, (req, res) => {
 app.post('/api/boards/:boardId/columns', authenticate, asyncHandler(async (req, res) => {
   const board = findOwnBoard(req, req.params.boardId);
   const title = cleanString(req.body?.title, 'title', { min: 1, max: 60, required: true });
+  if (columns.filter((c) => c.boardId === board.id).length >= 12) fail(400, 'TOO_MANY_COLUMNS', 'A board can have at most 12 columns');
   const maxPos = columns.filter((c) => c.boardId === board.id).reduce((m, c) => Math.max(m, c.position), 0);
   makeColumn(board.id, title, maxPos + 1024);
   touchBoard(board);

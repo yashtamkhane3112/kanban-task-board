@@ -190,6 +190,14 @@ try {
   r = await req('DELETE', `/boards/${duplicateBoardId}`, { token });
   check('duplicate board cleaned up', () => assert.equal(r.status, 200));
 
+  // study board has 4 columns; fill to the 12-column cap, next one must fail
+  for (let i = 1; i <= 8; i++) {
+    r = await req('POST', `/boards/${studyBoard.id}/columns`, { token, body: { title: `Fill ${i}` } });
+    assert.equal(r.status, 201);
+  }
+  r = await req('POST', `/boards/${studyBoard.id}/columns`, { token, body: { title: 'One too many' } });
+  check('column cap of 12 enforced (400)', () => assert.equal(r.status, 400));
+
   r = await req('POST', `/boards/${sampleBoardId}/cards/clear-done`, { token });
   check('clear-done removes done cards', () => {
     assert.equal(r.status, 200);
