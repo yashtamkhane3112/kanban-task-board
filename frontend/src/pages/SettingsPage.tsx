@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
 import { api } from '../api';
-import type { Accent, BoardDetail, User } from '../types';
+import { DARK_BGS, type Accent, type BoardDetail, type DarkBg, type User } from '../types';
 
 const ACCENTS: Array<{ key: Accent; label: string; swatch: string }> = [
   { key: 'mint', label: 'Mint', swatch: '#2EFFC0' },
@@ -19,8 +19,10 @@ export default function SettingsPage({
   user,
   theme,
   accent,
+  darkBg,
   onThemeChange,
   onAccentChange,
+  onDarkBgChange,
   onNameSaved,
   onResetDone,
   onLogout,
@@ -29,8 +31,10 @@ export default function SettingsPage({
   user: User;
   theme: string;
   accent: Accent;
+  darkBg: DarkBg;
   onThemeChange: (t: string) => void;
   onAccentChange: (a: Accent) => void;
+  onDarkBgChange: (b: DarkBg) => void;
   onNameSaved: (u: User) => void;
   onResetDone: (d: BoardDetail) => void;
   onLogout: () => void;
@@ -116,7 +120,7 @@ export default function SettingsPage({
           <dl className="fact-list">
             <div><dt>Email</dt><dd>{user.email}</dd></div>
             <div><dt>Member since</dt><dd>{memberSince(user.createdAt)}</dd></div>
-            <div><dt>Theme</dt><dd>{theme === 'dark' ? 'Dark (forest)' : 'Light (cream)'}</dd></div>
+            <div><dt>Theme</dt><dd>{theme === 'dark' ? `Dark · ${DARK_BGS.find((b) => b.key === darkBg)?.label || 'Deep Forest'}` : 'Light (cream)'}</dd></div>
           </dl>
         </motion.section>
 
@@ -140,6 +144,19 @@ export default function SettingsPage({
               >
                 <span className="accent-dot" style={{ background: a.swatch }} aria-hidden="true" />
                 {a.label}
+              </button>
+            ))}
+          </div>
+          <p className="filter-note" style={{ marginTop: 18 }}>Dark background <span style={{ fontWeight: 500 }}>(applies in Dark mode)</span></p>
+          <div className="accent-row" role="group" aria-label="Dark background">
+            {DARK_BGS.map((b) => (
+              <button
+                key={b.key} type="button"
+                className={`accent-choice${darkBg === b.key ? ' active' : ''}`}
+                onClick={() => onDarkBgChange(b.key)} aria-pressed={darkBg === b.key} title={b.hex}
+              >
+                <span className="accent-dot" style={{ background: b.hex }} aria-hidden="true" />
+                <span>{b.label} <span style={{ opacity: 0.65, fontSize: 11 }}>{b.hex}</span></span>
               </button>
             ))}
           </div>

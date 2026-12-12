@@ -9,7 +9,7 @@ import {
   useTransform,
 } from 'motion/react';
 import { api, ApiError, getToken, setToken } from './api';
-import type { Accent, AppView, BoardDetail, BoardSummary, Card, ColumnWithCards, Priority, Stats, User } from './types';
+import type { Accent, AppView, BoardDetail, BoardSummary, Card, ColumnWithCards, DarkBg, Priority, Stats, User } from './types';
 import LandingPage from './pages/LandingPage';
 import OverviewPage from './pages/OverviewPage';
 import InsightsPage from './pages/InsightsPage';
@@ -709,6 +709,10 @@ export default function App() {
     const saved = localStorage.getItem('flowboard-accent');
     return saved === 'coral' || saved === 'sky' || saved === 'amber' ? saved : 'mint';
   });
+  const [darkBg, setDarkBg] = useState<DarkBg>(() => {
+    const saved = localStorage.getItem('flowboard-darkbg');
+    return saved === 'midnight' || saved === 'charcoal' || saved === 'black' || saved === 'teal' ? saved : 'forest';
+  });
   const [view, setView] = useState<AppView>(() => {
     const saved = localStorage.getItem('flowboard-view');
     return saved === 'board' || saved === 'insights' || saved === 'settings' ? saved : 'overview';
@@ -746,6 +750,11 @@ export default function App() {
     document.documentElement.dataset.accent = accent;
     localStorage.setItem('flowboard-accent', accent);
   }, [accent]);
+
+  useEffect(() => {
+    document.documentElement.dataset.darkbg = darkBg;
+    localStorage.setItem('flowboard-darkbg', darkBg);
+  }, [darkBg]);
 
   useEffect(() => {
     localStorage.setItem('flowboard-view', view);
@@ -1046,6 +1055,8 @@ export default function App() {
               accent={accent}
               onThemeChange={setTheme}
               onAccentChange={setAccent}
+              darkBg={darkBg}
+              onDarkBgChange={setDarkBg}
               onNameSaved={(u) => setUser(u)}
               onResetDone={(d) => {
                 setDetail(d);
