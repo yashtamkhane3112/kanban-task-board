@@ -209,7 +209,7 @@ export default function LandingPage({
                 <span>No setup</span><span>Sample board included</span><span>Works on mobile</span>
               </div>
               <div style={{ marginTop: 18 }}>
-                <span className="hand-note">scroll down — the board travels sideways. literally.</span>
+                <span className="hand-note">scroll down — the board travels sideways. trust the process fr</span>
               </div>
             </motion.div>
 

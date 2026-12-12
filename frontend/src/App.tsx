@@ -241,7 +241,7 @@ function LoginScreen({
           </form>
           <p className="login-note">
             Practice demo: accounts and boards live in server memory and reset when the server restarts.
-            Passwords are bcrypt-hashed; your token is kept in this browser only.
+            Passwords are bcrypt-hashed (we are not animals); your token lives in this browser only.
           </p>
         </motion.div>
       </section>
@@ -468,7 +468,7 @@ function CardModal({
           {error && <div className="form-error" role="alert" style={{ marginTop: 14 }}>{error}</div>}
           <div className="comments-block">
             <h3>Comments ({cardComments.length})</h3>
-            {cardComments.length === 0 && <p className="filter-note" style={{ margin: '0 0 4px' }}>No comments yet — say the thing, future you says thanks.</p>}
+            {cardComments.length === 0 && <p className="filter-note" style={{ margin: '0 0 4px' }}>no comments yet. the void is typing… say something unhinged (kindly).</p>}
             {cardComments.map((comment) => (
               <div key={comment.id} className="comment-item">
                 <span className="avatar" style={{ width: 30, height: 30, borderRadius: 10, fontSize: 12 }} aria-hidden="true">{initials(comment.authorName)}</span>
@@ -660,7 +660,7 @@ function ColumnView(props: ColumnProps) {
         {composing ? (
           <div className="composer">
             <textarea
-              className="composer-input" rows={2} value={draft} autoFocus placeholder="Card title… (small is beautiful)"
+              className="composer-input" rows={2} value={draft} autoFocus placeholder="Card title… (tiny cards, big dreams)"
               aria-label={`New card title in ${column.title}`}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void submitQuickAdd(); } if (e.key === 'Escape') setComposing(false); }}
@@ -944,7 +944,7 @@ export default function App() {
       const next = await api.createColumn(detail.id, newColumnTitle.trim());
       setNewColumnTitle(''); setAddingColumn(false);
       applyDetail(next);
-      showToast('Column added. Fancy.');
+      showToast('column added. fancy fancy.');
     } catch (err) { handleError(err); }
   }
 
@@ -962,7 +962,7 @@ export default function App() {
       return (
         <div className="loading-screen">
           <LogoMark />
-          <p>This share link is not live any more — the owner may have turned it off.</p>
+          <p>This share link is not live any more — the owner may have turned it off. it ghosted you.</p>
           <button type="button" className="btn btn-primary" onClick={goHome}>Go to FlowBoard home</button>
         </div>
       );
@@ -1121,6 +1121,9 @@ export default function App() {
                 <div className="board-title-block">
                   <h1>{detail.name}</h1>
                   <p>{detail.description || 'No description yet — use Edit board to add one.'}</p>
+                  {detail.columns.some((c) => c.title.toLowerCase().includes('sprint')) && (
+                    <span className="hand-note" style={{ marginTop: 6 }}>sprint mode: on. standup at 10 — cameras off pls, we’re shy.</span>
+                  )}
                   {boardStats.total > 0 && boardStats.done === boardStats.total && (
                     <span className="hand-note" style={{ marginTop: 6 }}>everything done?? screenshot this moment.</span>
                   )}
@@ -1296,7 +1299,7 @@ export default function App() {
                           onEditCard={(card) => setEditingCard(card)}
                           onDeleteCard={async (card) => {
                             if (!window.confirm(`Delete card "${card.title}"?`)) return;
-                            try { applyDetail(await api.deleteCard(detail.id, card.id)); showToast('Deleted. Gone forever. Dramatic.'); }
+                            try { applyDetail(await api.deleteCard(detail.id, card.id)); showToast('yeeted. gone forever.'); }
                             catch (err) { handleError(err); }
                           }}
                           onMoveCard={(card, targetColumnId, targetIndex) => { void moveCardAndApply(card, targetColumnId, targetIndex); }}
@@ -1374,8 +1377,8 @@ export default function App() {
             currentUserId={user.id}
             onDetailChange={(d) => applyDetail(d)}
             onClose={() => setEditingCard(null)}
-            onSaved={(saved) => { setEditingCard(null); applyDetail(saved); showToast('Saved — looking sharp'); }}
-            onDeleted={(saved) => { setEditingCard(null); applyDetail(saved); showToast('Deleted. Gone forever. Dramatic.'); }}
+            onSaved={(saved) => { setEditingCard(null); applyDetail(saved); showToast('saved ✓ no thoughts, just vibes'); }}
+            onDeleted={(saved) => { setEditingCard(null); applyDetail(saved); showToast('yeeted. gone forever.'); }}
             onDuplicated={(saved) => { setEditingCard(null); applyDetail(saved); showToast('Duplicated. Twinsies.'); }}
           />
         )}
