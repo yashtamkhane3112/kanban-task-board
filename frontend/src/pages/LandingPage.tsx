@@ -191,7 +191,7 @@ export default function LandingPage({
                     animate={{ opacity: 1, y: 0, rotateX: 0 }}
                     transition={{ delay: 0.12 + i * 0.07, type: 'spring', stiffness: 160, damping: 17 }}
                   >
-                    {w.t}{' '}
+                    {w.t}{'\u00A0'}
                   </motion.span>
                 ))}
               </h1>
