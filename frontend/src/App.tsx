@@ -259,7 +259,7 @@ function BoardModal({
 }) {
   const [name, setName] = useState(initial?.name || '');
   const [description, setDescription] = useState(initial?.description || '');
-  const [template, setTemplate] = useState<'blank' | 'study' | 'project' | 'content'>('blank');
+  const [template, setTemplate] = useState<'blank' | 'study' | 'project' | 'content' | 'sprint'>('blank');
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -313,6 +313,7 @@ function BoardModal({
                 <option value="study">Study — Backlog / Studying / Revision / Done + starter cards</option>
                 <option value="project">Project — Backlog / In Progress / Review / Done + starter cards</option>
                 <option value="content">Content — Ideas / Drafting / Editing / Published + starter cards</option>
+                <option value="sprint">Sprint — Backlog / Sprint Backlog / Review / Done + story points</option>
               </select>
             </div>
           )}
@@ -349,6 +350,7 @@ function CardModal({
   const [title, setTitle] = useState(card.title);
   const [description, setDescription] = useState(card.description);
   const [priority, setPriority] = useState<Priority>(card.priority);
+  const [points, setPoints] = useState<number>(card.points || 0);
   const [dueDate, setDueDate] = useState(card.dueDate || '');
   const [columnId, setColumnId] = useState(card.columnId);
   const [labelsText, setLabelsText] = useState((card.labels || []).join(', '));
@@ -369,7 +371,7 @@ function CardModal({
     setError(''); setBusy(true);
     try {
       const labels = [...new Set(labelsText.split(',').map((s) => s.trim()).filter(Boolean))].slice(0, 8);
-      const saved = await api.updateCard(detail.id, card.id, { title, description, priority, dueDate: dueDate || null, labels, columnId });
+      const saved = await api.updateCard(detail.id, card.id, { title, description, priority, dueDate: dueDate || null, labels, points, columnId });
       onSaved(saved);
     } catch (err) { setError(errorMessage(err)); } finally { setBusy(false); }
   }
@@ -431,6 +433,14 @@ function CardModal({
             <label htmlFor="card-priority">Priority</label>
             <select id="card-priority" value={priority} onChange={(e) => setPriority(e.target.value as Priority)}>
               {PRIORITIES.map((p) => <option key={p} value={p}>{p[0].toUpperCase() + p.slice(1)}</option>)}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="card-points">Story points</label>
+            <select id="card-points" value={points} onChange={(e) => setPoints(Number(e.target.value))}>
+              {[0, 1, 2, 3, 5, 8, 13, 20].map((n) => (
+                <option key={n} value={n}>{n === 0 ? 'Not estimated (0 pts)' : `${n} pts`}</option>
+              ))}
             </select>
           </div>
           <div className="field">
@@ -605,6 +615,7 @@ function ColumnView(props: ColumnProps) {
                           </button>
                           {due && <span className={`due-chip${due.overdue ? ' overdue' : ''}`}>{due.label}</span>}
                           {(props.commentCounts[card.id] || 0) > 0 && <span className="due-chip">{props.commentCounts[card.id]} comments</span>}
+                          {(card.points || 0) > 0 && <span className="due-chip" title="Story points">{card.points} pts</span>}
                         </div>
                         <h4 className="card-title">{card.title}</h4>
                         {card.description && <p className="card-desc">{card.description}</p>}
@@ -879,16 +890,17 @@ export default function App() {
   }, [detail, search, priorityFilter]);
 
   const boardStats = useMemo(() => {
-    if (!detail) return { total: 0, done: 0, overdue: 0 };
-    let total = 0; let done = 0; let overdue = 0;
+    if (!detail) return { total: 0, done: 0, overdue: 0, totalPoints: 0, donePoints: 0 };
+    let total = 0; let done = 0; let overdue = 0; let totalPoints = 0; let donePoints = 0;
     for (const col of detail.columns) {
       for (const card of col.cards) {
         total += 1;
-        if (isDoneTitle(col.title)) done += 1;
+        totalPoints += card.points || 0;
+        if (isDoneTitle(col.title)) { done += 1; donePoints += card.points || 0; }
         else if (card.dueDate && card.dueDate < todayStr()) overdue += 1;
       }
     }
-    return { total, done, overdue };
+    return { total, done, overdue, totalPoints, donePoints };
   }, [detail]);
 
   const commentCounts = useMemo(() => {
@@ -1221,6 +1233,11 @@ export default function App() {
                 <motion.span className="stat-chip stat-overdue" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.19, type: 'spring', stiffness: 220, damping: 18 }}>
                   <span className="dot" /><span className="stat-value">{boardStats.overdue}</span><span className="stat-label">overdue</span>
                 </motion.span>
+                {boardStats.totalPoints > 0 && (
+                  <motion.span className="stat-chip" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.26, type: 'spring', stiffness: 220, damping: 18 }}>
+                    <span className="dot" /><span className="stat-value">{boardStats.donePoints}/{boardStats.totalPoints}</span><span className="stat-label">pts done</span>
+                  </motion.span>
+                )}
               </div>
 
               <div className="toolbar">
@@ -1288,7 +1305,7 @@ export default function App() {
                             try {
                               applyDetail(await api.updateCard(detail.id, card.id, {
                                 title: card.title, description: card.description, priority: next,
-                                dueDate: card.dueDate, labels: card.labels || [], columnId: card.columnId,
+                                dueDate: card.dueDate, labels: card.labels || [], points: card.points || 0, columnId: card.columnId,
                               }));
                             } catch (err) { handleError(err); }
                           }}

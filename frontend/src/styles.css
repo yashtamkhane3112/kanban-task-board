@@ -681,6 +681,15 @@ html[data-theme='dark'][data-accent='amber'] { --accent: #f7c948; --accent-ink: 
 @media (max-width: 520px) { .dark-mood-grid { grid-template-columns: 1fr; } }
 
 .due-quick { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.standup-panel { margin-top: 4px; }
+.standup-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.standup-head h2 { margin: 0; }
+.standup-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; }
+.standup-cell { background: var(--panel-2); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; transform: rotate(-.3deg); }
+.standup-cell:nth-child(2) { transform: rotate(.4deg); }
+.standup-cell strong { display: block; font-family: 'Montserrat', sans-serif; font-size: 28px; font-weight: 800; line-height: 1.1; }
+.standup-cell span { color: var(--muted); font-size: 13px; font-weight: 600; }
+@media (max-width: 640px) { .standup-grid { grid-template-columns: 1fr; } }
 .blob-canvas {
   height: 420px; max-width: 640px; margin: 14px auto 6px; border-radius: 28px;
   border: 1px solid var(--line); box-shadow: var(--shadow);

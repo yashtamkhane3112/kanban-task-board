@@ -16,6 +16,7 @@ export interface Card {
   priority: Priority;
   dueDate: string | null;
   labels: string[];
+  points: number;
   position: number;
   createdAt: string;
   updatedAt: string;
@@ -83,7 +84,7 @@ export const DARK_BGS: Array<{ key: DarkBg; label: string; hex: string }> = [
   { key: 'forest', label: 'Deep Forest', hex: '#0B1F16' },
   { key: 'teal', label: 'Lighter Teal', hex: '#0E2E3B' },
 ];
-export type BoardTemplate = 'blank' | 'study' | 'project' | 'content';
+export type BoardTemplate = 'blank' | 'study' | 'project' | 'content' | 'sprint';
 export type AppView = 'overview' | 'board' | 'insights' | 'settings';
 
 export interface UpcomingItem {
@@ -101,6 +102,8 @@ export interface Stats {
   totalCards: number;
   doneCount: number;
   overdueCount: number;
+  totalPoints: number;
+  donePoints: number;
   byPriority: Record<Priority, number>;
   byColumn: Array<{ title: string; count: number }>;
   boards: BoardSummary[];

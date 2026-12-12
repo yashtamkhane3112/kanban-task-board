@@ -125,7 +125,7 @@ export const api = {
   updateCard(
     boardId: string,
     cardId: string,
-    fields: { title: string; description: string; priority: Priority; dueDate: string | null; labels: string[]; columnId: string },
+    fields: { title: string; description: string; priority: Priority; dueDate: string | null; labels: string[]; points: number; columnId: string },
   ): Promise<BoardDetail> {
     return request<BoardDetail>(`/boards/${boardId}/cards/${cardId}`, { method: 'PATCH', body: JSON.stringify(fields) });
   },

@@ -4,6 +4,12 @@ import TiltCard from '../components/TiltCard';
 import { api } from '../api';
 import type { BoardSummary, SearchResults, Stats, User } from '../types';
 
+function todayLocalStr(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 function fmtDate(iso: string): string {
   const d = new Date(iso + 'T00:00:00');
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -97,6 +103,32 @@ export default function OverviewPage({
           </motion.div>
         ))}
       </div>
+
+      <motion.section
+        className="panel standup-panel"
+        initial={{ opacity: 0, y: 22, rotateX: 6 }} animate={{ opacity: 1, y: 0, rotateX: 0 }} transition={{ delay: 0.15, type: 'spring', stiffness: 130, damping: 19 }}
+        style={{ transformPerspective: 900 }}
+        aria-label="Today's standup summary"
+      >
+        <div className="standup-head">
+          <h2>Today's standup</h2>
+          <span className="hand-note">two minutes. go.</span>
+        </div>
+        <div className="standup-grid">
+          <div className="standup-cell">
+            <strong>{stats?.doneCount ?? boards.reduce((n, b) => n + b.doneCount, 0)}</strong>
+            <span>done — hero behaviour</span>
+          </div>
+          <div className="standup-cell">
+            <strong>{upcoming.filter((u) => u.dueDate === todayLocalStr()).length}</strong>
+            <span>due today — no pressure (some pressure)</span>
+          </div>
+          <div className="standup-cell">
+            <strong>{stats?.overdueCount ?? 0}</strong>
+            <span>overdue — blame the plan, fix the plan</span>
+          </div>
+        </div>
+      </motion.section>
 
       <div className="section-title-row">
         <h2>Your boards</h2>

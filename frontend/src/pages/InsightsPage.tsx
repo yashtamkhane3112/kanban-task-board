@@ -97,6 +97,31 @@ export default function InsightsPage({
           )}
         </motion.section>
 
+        <motion.section className="panel insight-wide" style={{ transformPerspective: 900 }} initial={{ opacity: 0, y: 22, rotateX: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.22, type: 'spring', stiffness: 120, damping: 19 }}>
+          <h2>Sprint points</h2>
+          {stats.totalPoints === 0 ? (
+            <p className="filter-note">No points estimated yet. Add points to cards (1, 2, 3, 5, 8…) and this chart fills itself in.</p>
+          ) : (
+            <div className="bar-list">
+              <div className="bar-row">
+                <span className="bar-row-label">Done</span>
+                <span className="bar-track grow">
+                  <motion.span className="bar-fill" initial={{ scaleX: 0 }} whileInView={{ scaleX: stats.totalPoints ? stats.donePoints / stats.totalPoints : 0 }} viewport={{ once: true }} transition={{ delay: 0.15, type: 'spring', stiffness: 80, damping: 18 }} style={{ transformOrigin: 'left', width: '100%' }} />
+                </span>
+                <strong>{stats.donePoints} pts</strong>
+              </div>
+              <div className="bar-row">
+                <span className="bar-row-label">Remaining</span>
+                <span className="bar-track grow">
+                  <motion.span className="bar-fill" initial={{ scaleX: 0 }} whileInView={{ scaleX: stats.totalPoints ? (stats.totalPoints - stats.donePoints) / stats.totalPoints : 0 }} viewport={{ once: true }} transition={{ delay: 0.25, type: 'spring', stiffness: 80, damping: 18 }} style={{ transformOrigin: 'left', width: '100%', background: 'var(--tint-1)' }} />
+                </span>
+                <strong>{stats.totalPoints - stats.donePoints} pts</strong>
+              </div>
+              <p className="filter-note" style={{ margin: 0 }}>Velocity is just points with a calendar attached.</p>
+            </div>
+          )}
+        </motion.section>
+
         <motion.section className="panel insight-wide" style={{ transformPerspective: 900 }} initial={{ opacity: 0, y: 22, rotateX: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.24, type: 'spring', stiffness: 120, damping: 19 }}>
           <h2>Due soon &amp; overdue</h2>
           {stats.upcoming.length === 0 ? <p className="filter-note">Nothing scheduled. Dated cards will line up here.</p> : (
