@@ -23,6 +23,12 @@ function todayStr(): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
+function datePlusLocal(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
 function isDoneTitle(title: string) {
   return title.trim().toLowerCase() === 'done';
 }
@@ -430,6 +436,12 @@ function CardModal({
           <div className="field">
             <label htmlFor="card-due">Due date</label>
             <input id="card-due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+            <div className="due-quick" role="group" aria-label="Quick due dates">
+              <button type="button" className="btn btn-ghost btn-small" onClick={() => setDueDate(datePlusLocal(0))}>Today</button>
+              <button type="button" className="btn btn-ghost btn-small" onClick={() => setDueDate(datePlusLocal(1))}>Tomorrow</button>
+              <button type="button" className="btn btn-ghost btn-small" onClick={() => setDueDate(datePlusLocal(7))}>Next week</button>
+              {dueDate && <button type="button" className="btn btn-ghost btn-small" onClick={() => setDueDate('')}>Clear</button>}
+            </div>
           </div>
           <div className="field">
             <label htmlFor="card-labels">Labels <span style={{ fontWeight: 500 }}>(comma separated, max 8)</span></label>

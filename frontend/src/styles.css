@@ -680,6 +680,18 @@ html[data-theme='dark'][data-accent='amber'] { --accent: #f7c948; --accent-ink: 
 @media (max-width: 900px) { .dark-mood-grid { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 520px) { .dark-mood-grid { grid-template-columns: 1fr; } }
 
+.due-quick { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+
+@media print {
+  .sidebar, .mobile-boards, .board-actions, .toolbar, .stats-row, .add-column, .column-foot, .col-actions, .card-foot, .toast-wrap { display: none !important; }
+  body::before { display: none; }
+  .main { padding: 0; }
+  .columns-scroll { overflow: visible; margin: 0; padding: 0; }
+  .columns { flex-wrap: wrap; }
+  .column { max-height: none; break-inside: avoid; box-shadow: none; }
+  .card-list { overflow: visible; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001s !important; transition-duration: .001s !important; }
 }
