@@ -14,23 +14,28 @@ spring animations everywhere, a spinning CSS 3D cube, and 3D-tilting boards on t
 - **Register / login** — bcrypt-hashed passwords, JWT access token, private boards per user
   (registering automatically creates a “Getting Started” sample board with 6 cards)
 - **Many boards, custom columns** — create/edit/delete boards; add, rename, delete and
-  reorder columns. Board templates: Blank, Study, Project, Content
+  reorder columns. Board templates: Blank, Study, Project, Content, Sprint
 - **Full cards** — title, description, priority (low / medium / high / urgent), due date, labels,
-  column and **comments**; plus duplicate-card, sort-column, clear-done and Export-as-JSON utilities
+  **story points** (0–20, Fibonacci-ish), column and **comments**; plus duplicate-card, sort-column,
+  clear-done, click-badge-to-cycle-priority, quick due-date chips and Export-as-JSON / Print-board utilities
 - **Shareable read-only boards** — generate a link anyone can open (no account needed), turn it off anytime
 - **Account utilities** — change display name or password, reset demo data, delete account
 - **Four pages to show off the UI** — a scrolling landing page (parallax orbs, scroll progress,
-  bento features, palette showcase), an Overview dashboard with 3D-tilting board cards,
-  an Insights page with animated priority/column/completion bars, and Settings
+  sideways-scroll showcase, 3D carousel ring, interactive dark-mood palette), an Overview dashboard
+  with 3D-tilting board cards and a **Today's standup** panel, an Insights page with animated
+  priority/column/completion/sprint-points bars, and Settings
 - **Drag & drop** between/within columns (`@hello-pangea/dnd`), with a rollback if the save fails
 - **Move buttons** on every card (↑ ↓ ← →) — keyboard/screen-reader friendly alternative to dragging
 - **Board search + priority filter**, **global search** across all your boards/cards from Overview,
   board stats chips (total / done / overdue), dark mode toggle, keyboard shortcuts
-  (`/` focuses search, `Esc` closes dialogs), and switchable accent colours (mint / pink / teal / amber)
+  (`/` focuses search, `Esc` closes dialogs), switchable accent colours (mint / pink / teal / amber),
+  and **five dark background moods** in Settings (default Deep Forest `#0B1F16`)
 - **Motion everywhere** (`motion/react`): staggered columns, spring modals and toasts,
   board-switch transitions, hover lift — CSS handles the drag states
-- **CSS 3D tilt hero**: the login demo board tilts in 3D toward your mouse with layered
-  parallax orbs and floating chips. No WebGL, no heavy bundle.
+- **CSS 3D + real WebGL**: the login/landing boards tilt in 3D toward your mouse, a pure-CSS
+  carousel ring and perspective grid floor add depth, and a lazy-loaded **Three.js blob**
+  (morphing sphere, orbiting rings/satellites) leans toward the cursor on the landing page.
+  The WebGL chunk loads on demand and pauses off-screen; reduced-motion users get one static frame.
 - Responsive: sidebar workspace on desktop, board picker + snap columns on mobile
 
 ## Quick start
@@ -137,9 +142,9 @@ kanban-task-board/
 - No email verification or password reset; JWT is stored in `localStorage` (demo-grade)
 - Dragging and move buttons pause while search/filter is active (prevents wrong ordering)
 - “Done” stats count cards in a column titled **Done**
-- Backend has automated smoke tests (`cd backend && npm test`, 37 checks against a spawned
-  server); the frontend is verified by production build + a full manual browser pass
-  (every button/flow clicked: landing anchors, register/login, search, sort, quick-add,
-  move buttons, labels, comments, duplicate/delete card, share link + public view,
-  duplicate/clear-done/export board, templates, insights, settings incl. password change
-  and account deletion)
+- Backend has automated smoke tests (`cd backend && npm test`, 42 checks against a spawned
+  server); the frontend is verified by production build + manual passes in **both** the
+  in-app browser and **Playwright MCP** (landing incl. WebGL blob + dark moods, register/login,
+  overview search/standup, board sort/quick-add/move buttons/labels/comments/duplicate/delete,
+  share link + public view, duplicate/clear-done/export/print, sprint template + points,
+  insights, settings incl. all five dark backgrounds, password change and account deletion)
