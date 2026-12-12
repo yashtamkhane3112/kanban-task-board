@@ -40,7 +40,7 @@ export default function InsightsPage({
       </div>
 
       <div className="insights-grid">
-        <motion.section className="panel" initial={{ opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 120, damping: 19 }}>
+        <motion.section className="panel" style={{ transformPerspective: 900 }} initial={{ opacity: 0, y: 22, rotateX: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 120, damping: 19 }}>
           <h2>Cards by priority</h2>
           <div className="bar-list">
             {ORDER.map((p, i) => {
@@ -60,7 +60,7 @@ export default function InsightsPage({
           <p className="filter-note" style={{ marginTop: 12 }}>{stats.overdueCount} overdue card{stats.overdueCount === 1 ? '' : 's'} need attention.</p>
         </motion.section>
 
-        <motion.section className="panel" initial={{ opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08, type: 'spring', stiffness: 120, damping: 19 }}>
+        <motion.section className="panel" style={{ transformPerspective: 900 }} initial={{ opacity: 0, y: 22, rotateX: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08, type: 'spring', stiffness: 120, damping: 19 }}>
           <h2>Cards by column</h2>
           {stats.byColumn.length === 0 ? <p className="filter-note">No cards yet.</p> : (
             <div className="bar-list">
@@ -77,7 +77,7 @@ export default function InsightsPage({
           )}
         </motion.section>
 
-        <motion.section className="panel insight-wide" initial={{ opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.16, type: 'spring', stiffness: 120, damping: 19 }}>
+        <motion.section className="panel insight-wide" style={{ transformPerspective: 900 }} initial={{ opacity: 0, y: 22, rotateX: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.16, type: 'spring', stiffness: 120, damping: 19 }}>
           <h2>Completion by board</h2>
           {stats.boards.length === 0 ? <p className="filter-note">No boards yet — create one from Overview.</p> : (
             <div className="bar-list">
@@ -97,7 +97,7 @@ export default function InsightsPage({
           )}
         </motion.section>
 
-        <motion.section className="panel insight-wide" initial={{ opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.24, type: 'spring', stiffness: 120, damping: 19 }}>
+        <motion.section className="panel insight-wide" style={{ transformPerspective: 900 }} initial={{ opacity: 0, y: 22, rotateX: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.24, type: 'spring', stiffness: 120, damping: 19 }}>
           <h2>Due soon &amp; overdue</h2>
           {stats.upcoming.length === 0 ? <p className="filter-note">Nothing scheduled. Dated cards will line up here.</p> : (
             <div>
