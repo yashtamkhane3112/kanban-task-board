@@ -158,6 +158,25 @@ try {
     assert.deepEqual(card.labels, ['qa', 'ui']);
   });
 
+  r = await req('PATCH', `/boards/${sampleBoardId}/cards/${sampleCard.id}`, { token, body: { points: 99 } });
+  check('invalid story points rejected (400)', () => assert.equal(r.status, 400));
+  r = await req('PATCH', `/boards/${sampleBoardId}/cards/${sampleCard.id}`, { token, body: { points: 8 } });
+  check('story points saved', () => {
+    assert.equal(r.status, 200);
+    assert.equal(r.json.data.columns.flatMap((c) => c.cards).find((c) => c.id === sampleCard.id).points, 8);
+  });
+
+  r = await req('POST', '/boards', { token, body: { name: 'Sprint 1', template: 'sprint' } });
+  const sprintBoardId = r.json.data.id;
+  check('sprint template has scrum columns and points', () => {
+    assert.equal(r.status, 201);
+    assert.deepEqual(r.json.data.columns.map((c) => c.title), ['Backlog', 'Sprint Backlog', 'In Progress', 'Review', 'Done']);
+    const pts = r.json.data.columns.flatMap((c) => c.cards).reduce((n, c) => n + (c.points || 0), 0);
+    assert.equal(pts, 23);
+  });
+  r = await req('DELETE', `/boards/${sprintBoardId}`, { token });
+  check('sprint board cleaned up', () => assert.equal(r.status, 200));
+
   r = await req('POST', `/boards/${sampleBoardId}/cards/${sampleCard.id}/comments`, { token, body: { body: 'Smoke comment works' } });
   const commentId = r.json.data.id;
   check('comment created (201)', () => {

@@ -135,8 +135,15 @@ function makeColumn(boardId, title, position) {
   columns.push(col);
   return col;
 }
-function makeCard(boardId, columnId, { title, description = '', priority = 'medium', dueDate = null, labels = [] }, position) {
-  const card = { id: uid(), boardId, columnId, title, description, priority, dueDate, labels: [...labels], position, createdAt: now(), updatedAt: now() };
+const POINT_VALUES = [0, 1, 2, 3, 5, 8, 13, 20];
+function cleanPoints(value) {
+  if (value === undefined || value === null || value === '') return 0;
+  const n = Number(value);
+  if (!Number.isInteger(n) || !POINT_VALUES.includes(n)) fail(400, 'VALIDATION_FAILED', `points must be one of: ${POINT_VALUES.join(', ')}`);
+  return n;
+}
+function makeCard(boardId, columnId, { title, description = '', priority = 'medium', dueDate = null, labels = [], points = 0 }, position) {
+  const card = { id: uid(), boardId, columnId, title, description, priority, dueDate, labels: [...labels], points, position, createdAt: now(), updatedAt: now() };
   cards.push(card);
   return card;
 }
@@ -182,6 +189,18 @@ const TEMPLATES = {
       [3, 'Ship and share', 'Publish, then share it in one place.', 'low', -1],
     ],
   },
+  sprint: {
+    columns: ['Backlog', 'Sprint Backlog', 'In Progress', 'Review', 'Done'],
+    cards: [
+      [0, 'Spike: how long is a piece of string?', 'Timebox it. The answer is usually "longer than that".', 'low', null, 3],
+      [0, 'Refine the backlog', 'If a card has no acceptance criteria, it is a rumour.', 'medium', 3, 2],
+      [1, 'Set up the repo', 'README first. Future you sends thanks.', 'medium', 1, 5],
+      [1, 'Auth, but make it not terrible', 'Hash the passwords. All of them. Even the demo ones.', 'high', 2, 8],
+      [2, 'Daily standup notes', 'Yesterday, today, blockers. In that order, keep it snappy.', 'medium', 0, 1],
+      [3, 'Demo to stakeholders', 'Hi Mum. Yes, the red button does something.', 'low', 1, 2],
+      [4, 'Wrote the README nobody reads', 'Everyone reads it during incidents. Worth it.', 'low', -2, 2],
+    ],
+  },
 };
 const TEMPLATE_KEYS = Object.keys(TEMPLATES);
 
@@ -192,11 +211,11 @@ function createBoard(ownerId, { name, description = '', sample = false, template
   boards.push(board);
   const cols = tpl.columns.map((title, i) => makeColumn(board.id, title, (i + 1) * 1024));
   const perColumnCount = new Map();
-  for (const [colIdx, title, desc, priority, dueOffset] of tpl.cards) {
+  for (const [colIdx, title, desc, priority, dueOffset, points = 0] of tpl.cards) {
     const col = cols[colIdx];
     const n = (perColumnCount.get(col.id) || 0) + 1;
     perColumnCount.set(col.id, n);
-    makeCard(board.id, col.id, { title, description: desc, priority, dueDate: dueOffset === null ? null : datePlus(dueOffset) }, n * 1024);
+    makeCard(board.id, col.id, { title, description: desc, priority, dueDate: dueOffset === null ? null : datePlus(dueOffset), points }, n * 1024);
   }
   return board;
 }
@@ -309,13 +328,14 @@ app.get('/api/stats', authenticate, (req, res) => {
   const byPriority = { low: 0, medium: 0, high: 0, urgent: 0 };
   const byColumnMap = new Map();
   const upcoming = [];
-  let done = 0; let overdue = 0;
+  let done = 0; let overdue = 0; let totalPoints = 0; let donePoints = 0;
   for (const card of myCards) {
     byPriority[card.priority] = (byPriority[card.priority] || 0) + 1;
+    totalPoints += card.points || 0;
     const col = colById.get(card.columnId);
     if (col) byColumnMap.set(col.title, (byColumnMap.get(col.title) || 0) + 1);
     const isDone = col?.title.toLowerCase() === 'done';
-    if (isDone) done += 1;
+    if (isDone) { done += 1; donePoints += card.points || 0; }
     else if (card.dueDate && card.dueDate < today) overdue += 1;
     if (card.dueDate && !isDone) {
       const board = myBoards.find((b) => b.id === card.boardId);
@@ -329,6 +349,8 @@ app.get('/api/stats', authenticate, (req, res) => {
     totalCards: myCards.length,
     doneCount: done,
     overdueCount: overdue,
+    totalPoints,
+    donePoints,
     byPriority,
     byColumn: [...byColumnMap.entries()].map(([title, count]) => ({ title, count })).sort((a, b) => b.count - a.count),
     boards: myBoards.map(boardSummary),
@@ -346,7 +368,7 @@ app.post('/api/boards', authenticate, asyncHandler(async (req, res) => {
   const name = cleanString(req.body?.name, 'name', { min: 1, max: 80, required: true });
   const description = cleanString(req.body?.description, 'description', { max: 300 });
   const template = req.body?.template === undefined || req.body?.template === '' ? 'blank' : req.body.template;
-  if (!TEMPLATE_KEYS.includes(template) || template === 'getting-started') fail(400, 'VALIDATION_FAILED', `template must be one of: blank, study, project, content`);
+  if (!TEMPLATE_KEYS.includes(template) || template === 'getting-started') fail(400, 'VALIDATION_FAILED', `template must be one of: blank, study, project, content, sprint`);
   const board = createBoard(req.user.id, { name, description, template });
   ok(res, boardDetail(board), 201);
 }));
@@ -379,7 +401,7 @@ app.post('/api/boards/:boardId/duplicate', authenticate, (req, res) => {
   const cardMap = new Map();
   for (const card of cards.filter((c) => c.boardId === source.id).sort(byPosition)) {
     const newCard = makeCard(copy.id, colMap.get(card.columnId), {
-      title: card.title, description: card.description, priority: card.priority, dueDate: card.dueDate, labels: card.labels || [],
+      title: card.title, description: card.description, priority: card.priority, dueDate: card.dueDate, labels: card.labels || [], points: card.points || 0,
     }, card.position);
     cardMap.set(card.id, newCard.id);
   }
@@ -505,8 +527,9 @@ app.post('/api/boards/:boardId/cards', authenticate, asyncHandler(async (req, re
   const priority = cleanPriority(req.body?.priority);
   const dueDate = cleanDueDate(req.body?.dueDate);
   const labels = cleanLabels(req.body?.labels);
+  const points = cleanPoints(req.body?.points);
   const maxPos = cards.filter((c) => c.columnId === col.id).reduce((m, c) => Math.max(m, c.position), 0);
-  makeCard(board.id, col.id, { title, description, priority, dueDate, labels }, maxPos + 1024);
+  makeCard(board.id, col.id, { title, description, priority, dueDate, labels, points }, maxPos + 1024);
   touchBoard(board);
   ok(res, boardDetail(board), 201);
 }));
@@ -520,6 +543,7 @@ app.patch('/api/boards/:boardId/cards/:cardId', authenticate, asyncHandler(async
   if (body.priority !== undefined) card.priority = cleanPriority(body.priority);
   if (body.dueDate !== undefined) card.dueDate = cleanDueDate(body.dueDate);
   if (body.labels !== undefined) card.labels = cleanLabels(body.labels);
+  if (body.points !== undefined) card.points = cleanPoints(body.points);
   if (body.columnId !== undefined && body.columnId !== card.columnId) {
     const target = findColumn(board.id, body.columnId);
     const oldColumnId = card.columnId;
@@ -552,6 +576,7 @@ app.post('/api/boards/:boardId/cards/:cardId/duplicate', authenticate, asyncHand
     priority: source.priority,
     dueDate: source.dueDate,
     labels: source.labels || [],
+    points: source.points || 0,
   }, source.position);
   const ordered = cards.filter((c) => c.columnId === source.columnId && c.id !== copy.id).sort(byPosition);
   const at = ordered.findIndex((c) => c.id === source.id);
