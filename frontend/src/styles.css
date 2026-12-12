@@ -681,6 +681,16 @@ html[data-theme='dark'][data-accent='amber'] { --accent: #f7c948; --accent-ink: 
 @media (max-width: 520px) { .dark-mood-grid { grid-template-columns: 1fr; } }
 
 .due-quick { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.blob-canvas {
+  height: 420px; max-width: 640px; margin: 14px auto 6px; border-radius: 28px;
+  border: 1px solid var(--line); box-shadow: var(--shadow);
+  background:
+    radial-gradient(420px 260px at 30% 20%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 65%),
+    radial-gradient(380px 260px at 78% 82%, color-mix(in srgb, var(--tint-1) 20%, transparent), transparent 65%),
+    var(--panel);
+  touch-action: pan-y; overflow: hidden;
+}
+.blob-fallback { min-height: 220px; display: flex; align-items: center; justify-content: center; }
 
 @media print {
   .sidebar, .mobile-boards, .board-actions, .toolbar, .stats-row, .add-column, .column-foot, .col-actions, .card-foot, .toast-wrap { display: none !important; }

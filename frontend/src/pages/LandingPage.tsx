@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { lazy, Suspense, useRef } from 'react';
 import { motion, useScroll, useSpring, useTransform } from 'motion/react';
 import TiltCard from '../components/TiltCard';
 import { DARK_BGS, type DarkBg } from '../types';
@@ -77,6 +77,8 @@ function FeatureVisual({ kind }: { kind: string }) {
     </div>
   );
 }
+
+const BlobScene = lazy(() => import('../components/BlobScene'));
 
 const CAROUSEL_FACES = [
   { title: 'Sprint', meta: '12 cards · 4 done', bg: 'linear-gradient(150deg, #2effc0, #0e9bb5)', ink: '#06231b' },
@@ -362,6 +364,18 @@ export default function LandingPage({
           </motion.div>
           <Carousel3D />
           <span className="hand-note">no WebGL was harmed making this carousel</span>
+        </section>
+
+        <section className="landing-section" style={{ textAlign: 'center' }}>
+          <motion.div initial={{ opacity: 0, y: 26 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-80px' }} transition={{ type: 'spring', stiffness: 100, damping: 18 }}>
+            <span className="section-eyebrow">And yes — real WebGL</span>
+            <h2>A blob with <span className="hl">feelings.</span></h2>
+            <p className="section-sub" style={{ marginInline: 'auto' }}>A live Three.js blob, morphing and leaning toward your mouse, with its satellite rings. It pauses when you scroll away.</p>
+          </motion.div>
+          <Suspense fallback={<div className="blob-fallback"><span className="hand-note">warming up the blob…</span></div>}>
+            <BlobScene />
+          </Suspense>
+          <span className="hand-note">move your mouse — it leans back</span>
         </section>
 
         <section className="landing-cta">
